@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
+import { fetchCatalogue } from '../../../lib/productsCache';
 
 interface CollectionCard {
   slug: string;
@@ -138,10 +139,8 @@ export const CollectionsGrid: React.FC = () => {
   const [liveImages, setLiveImages] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    fetch('/api/products')
-      .then((response) => (response.ok ? response.json() : []))
-      .then((products: Array<{ collectionSlug?: string; image?: string; isBestSeller?: boolean; sortOrder?: number }>) => {
-        if (!Array.isArray(products)) return;
+    fetchCatalogue()
+      .then((products) => {
         const images: Record<string, string> = {};
         const sorted = [...products].sort((a, b) => {
           if (Boolean(a.isBestSeller) !== Boolean(b.isBestSeller)) return a.isBestSeller ? -1 : 1;

@@ -1471,6 +1471,24 @@ ${recentChatContext}
       products = products
         .filter((p) => p.isActive !== false)
         .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+
+      // Serve the catalogue from Vercel's CDN. Reading it means pulling every
+      // product document through the Firestore *client* SDK from inside a
+      // serverless function, which takes 8-25s once the catalogue passes a
+      // hundred or so items — slow enough that the storefront's category rows
+      // were still waiting on the request when visitors gave up and left.
+      //
+      // The catalogue only changes when an admin edits it, so one visitor
+      // every five minutes absorbs that cost and everyone else is served from
+      // the edge. stale-while-revalidate keeps even that visitor fast: they
+      // get the slightly stale copy immediately while the refresh happens
+      // behind them.
+      //
+      // The trade-off is that an admin's edit takes up to five minutes to
+      // reach the storefront. The back office reads the uncached
+      // /api/admin/products instead, so the admin always sees their own change
+      // straight away.
+      res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
       return res.json(products);
     } catch (err) {
       console.error('Error fetching products:', err);
@@ -1646,6 +1664,11 @@ ${recentChatContext}
         .map((d) => d.data() as StoredCollection)
         .filter((c) => c.isActive !== false)
         .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
+
+      // Cached at the edge for the same reason as /api/products above: these
+      // configs change only on an admin edit, and every storefront page reads
+      // them on load. The back office uses the uncached /api/admin/collections.
+      res.set('Cache-Control', 'public, s-maxage=300, stale-while-revalidate=3600');
       return res.json(collections);
     } catch (err) {
       console.error('Error fetching collections:', err);

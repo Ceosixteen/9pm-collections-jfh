@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, ArrowRight } from 'lucide-react';
+import { fetchCatalogue } from '../../../lib/productsCache';
 
 // Maps a product's collection back to the storefront route it lives on, so a
 // card on this page can deep-link straight into the page that can actually
@@ -41,12 +42,10 @@ export const BestSellers: React.FC = () => {
   const [products, setProducts] = useState<ApiProduct[]>([]);
 
   useEffect(() => {
-    fetch('/api/products')
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data: ApiProduct[]) => {
-        if (!Array.isArray(data)) return;
+    fetchCatalogue()
+      .then((data) => {
         // Only show items we can actually route to, best sellers first.
-        const routable = data.filter((p) => COLLECTION_ROUTES[p.collectionSlug]);
+        const routable = (data as ApiProduct[]).filter((p) => COLLECTION_ROUTES[p.collectionSlug]);
         const ranked = routable.sort((a, b) => {
           if (Boolean(a.isBestSeller) !== Boolean(b.isBestSeller)) return a.isBestSeller ? -1 : 1;
           return (b.rating || 0) - (a.rating || 0);

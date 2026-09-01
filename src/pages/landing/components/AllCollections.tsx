@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpRight } from 'lucide-react';
+import { fetchCatalogue } from '../../../lib/productsCache';
 
 // The deep-browse fallback for visitors who scroll past the routing cards
 // without picking one. Cover images come from the live catalogue where
@@ -36,10 +37,8 @@ export const AllCollections: React.FC = () => {
   const [liveImages, setLiveImages] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    fetch('/api/products')
-      .then((res) => (res.ok ? res.json() : []))
-      .then((products: Array<{ collectionSlug?: string; image?: string; isBestSeller?: boolean; sortOrder?: number }>) => {
-        if (!Array.isArray(products)) return;
+    fetchCatalogue()
+      .then((products) => {
         const images: Record<string, string> = {};
         const ranked = [...products].sort((a, b) => {
           if (Boolean(a.isBestSeller) !== Boolean(b.isBestSeller)) return a.isBestSeller ? -1 : 1;

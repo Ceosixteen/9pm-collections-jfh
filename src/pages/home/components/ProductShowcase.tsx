@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { HomeProduct, BEST_SELLERS, NEW_ARRIVALS } from '../data/featuredProducts';
 import { HomeProductModal } from './HomeProductModal';
+import { fetchCatalogue } from '../../../lib/productsCache';
 
 const COLLECTION_COLORS: Record<string, string> = {
   'nine-collection': 'bg-[#18181B] text-white',
@@ -198,12 +199,9 @@ export const ProductShowcase: React.FC = () => {
   const [catalogue, setCatalogue] = useState<HomeProduct[]>([]);
 
   useEffect(() => {
-    fetch('/api/products')
-      .then((response) => (response.ok ? response.json() : []))
-      .then((products: ApiProduct[]) => {
-        if (Array.isArray(products)) setCatalogue(products.map(toHomeProduct));
-      })
-      .catch(() => {});
+    fetchCatalogue().then((products) => {
+      setCatalogue((products as ApiProduct[]).map(toHomeProduct));
+    });
   }, []);
 
   const categoryRows = useMemo(() => [
