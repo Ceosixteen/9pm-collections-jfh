@@ -50,9 +50,6 @@ export const Testimonials: React.FC = () => {
       .then((collections: ApiCollection[]) => {
         if (!Array.isArray(collections)) return;
 
-        // Take the strongest review from each collection before taking a
-        // second from any, so the wall spans the whole catalogue instead of
-        // showing six quotes about the same perfume.
         const byCollection = collections
           .filter((c) => Array.isArray(c.reviews) && c.reviews.length > 0)
           .map((c) =>
@@ -70,12 +67,34 @@ export const Testimonials: React.FC = () => {
           )
           .filter((list) => list.length > 0);
 
+        // Take one review per collection per pass so the wall spans the whole
+        // catalogue rather than showing several quotes about one product.
+        //
+        // Names must also be deduplicated across collections: the same
+        // reviewers appear in many collections' configs, and several of them
+        // are the FIRST entry in their list — so selecting purely by position
+        // put the same person on the wall five times in a row. Skipping a name
+        // already shown reaches further down each collection's list instead.
+        const usedNames = new Set<string>();
         const spread: DisplayReview[] = [];
-        for (let round = 0; spread.length < 8 && round < 4; round += 1) {
+        const longest = Math.max(...byCollection.map((list) => list.length));
+
+        for (let round = 0; round < longest && spread.length < 8; round += 1) {
           for (const list of byCollection) {
-            if (list[round]) spread.push(list[round]);
+            const review = list[round];
+            if (!review || usedNames.has(review.name)) continue;
+            usedNames.add(review.name);
+            spread.push(review);
             if (spread.length >= 8) break;
           }
+        }
+
+        // Shuffle so the wall doesn't read in collection order — otherwise
+        // every fragrance review clusters at the front and the skincare ones
+        // are never seen without scrolling.
+        for (let i = spread.length - 1; i > 0; i -= 1) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [spread[i], spread[j]] = [spread[j], spread[i]];
         }
 
         setReviews(spread);
