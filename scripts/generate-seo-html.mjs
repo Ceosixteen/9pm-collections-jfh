@@ -20,6 +20,17 @@ const SITE_URL = 'https://jubafashionhub.link';
 
 const PAGES = [
   {
+    // Paid-traffic entry point. Given its own tags so a link shared from an ad
+    // (or forwarded on WhatsApp) previews with the offer rather than the
+    // generic storefront blurb.
+    route: '/start',
+    outFile: 'start/index.html',
+    title: 'Free Delivery in Juba Today | Perfumes, Skincare & Hair Care',
+    description:
+      'Original perfumes, skincare and hair care delivered free across Juba in under 120 minutes. Pay cash on delivery — you only pay when it reaches your hands.',
+    image: '/images/juba_fashion_hub_logo.jpg',
+  },
+  {
     route: '/',
     outFile: 'index.html',
     title: 'Juba Fashion Hub | Authentic Perfumes & Skincare in Juba, South Sudan',

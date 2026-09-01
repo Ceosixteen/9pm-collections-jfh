@@ -14,6 +14,8 @@ import DoveSoapApp from './pages/dove-soap/App';
 import SignatureWomenApp from './pages/signature-women/App';
 import AdminApp from './pages/admin/App';
 import AccountApp from './pages/account/App';
+import LandingApp from './pages/landing/App';
+import CollectionApp from './pages/collection/App';
 import { ImageRecovery } from './components/ImageRecovery';
 
 export default function App() {
@@ -55,6 +57,15 @@ export default function App() {
         <Route path="/collections/dove-beauty-bars" element={<DoveSoapApp />} />
         <Route path="/collections/signature-women" element={<SignatureWomenApp />} />
         <Route path="/account" element={<AccountApp />} />
+
+        {/* Paid-traffic entry point for ad campaigns. */}
+        <Route path="/start" element={<LandingApp />} />
+
+        {/* Collections added from the admin back office have no hand-built
+            page of their own, so they fall through to the generic storefront,
+            which renders entirely from their Firestore config. Declared last
+            so every route above keeps its bespoke page. */}
+        <Route path="/collections/:slug" element={<CollectionApp />} />
       </Routes>
     </>
   );
