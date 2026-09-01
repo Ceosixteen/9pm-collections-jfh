@@ -16,6 +16,7 @@ import AdminApp from './pages/admin/App';
 import AccountApp from './pages/account/App';
 import LandingApp from './pages/landing/App';
 import CollectionApp from './pages/collection/App';
+import ProductApp from './pages/product/App';
 import { ImageRecovery } from './components/ImageRecovery';
 
 export default function App() {
@@ -57,6 +58,10 @@ export default function App() {
         <Route path="/collections/dove-beauty-bars" element={<DoveSoapApp />} />
         <Route path="/collections/signature-women" element={<SignatureWomenApp />} />
         <Route path="/account" element={<AccountApp />} />
+
+        {/* Dedicated page per product: full details plus recommendations,
+            replacing the per-collection detail modal for deep links and SEO. */}
+        <Route path="/product/:productId" element={<ProductApp />} />
 
         {/* Paid-traffic entry point for ad campaigns. */}
         <Route path="/start" element={<LandingApp />} />

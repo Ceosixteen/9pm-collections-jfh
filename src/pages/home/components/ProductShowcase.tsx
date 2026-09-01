@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { HomeProduct, BEST_SELLERS, NEW_ARRIVALS } from '../data/featuredProducts';
-import { HomeProductModal } from './HomeProductModal';
 import { fetchCatalogue } from '../../../lib/productsCache';
 
 const COLLECTION_COLORS: Record<string, string> = {
@@ -195,7 +194,10 @@ function ProductRow({
 }
 
 export const ProductShowcase: React.FC = () => {
-  const [selectedProduct, setSelectedProduct] = useState<HomeProduct | null>(null);
+  const navigate = useNavigate();
+  // Tapping a card opens its own page instead of a modal, so the product is
+  // linkable, shareable, indexable, and can carry recommendations.
+  const openProduct = (p: HomeProduct) => navigate(`/product/${encodeURIComponent(p.id)}`);
   const [catalogue, setCatalogue] = useState<HomeProduct[]>([]);
 
   useEffect(() => {
@@ -238,7 +240,7 @@ export const ProductShowcase: React.FC = () => {
         title="Best Sellers"
         subtitle="The most loved products across every Juba Fashion Hub collection"
         products={BEST_SELLERS}
-        onTap={setSelectedProduct}
+        onTap={openProduct}
       />
 
       {categoryRows.length > 0 && (
@@ -258,7 +260,7 @@ export const ProductShowcase: React.FC = () => {
               title={row.title}
               subtitle={row.subtitle}
               products={row.products}
-              onTap={setSelectedProduct}
+              onTap={openProduct}
             />
           ))}
         </div>
@@ -268,15 +270,9 @@ export const ProductShowcase: React.FC = () => {
         title="New Arrivals"
         subtitle="Fresh drops — just landed in Juba. Be the first to own them."
         products={NEW_ARRIVALS}
-        onTap={setSelectedProduct}
+        onTap={openProduct}
       />
 
-      {selectedProduct && (
-        <HomeProductModal
-          product={selectedProduct}
-          onClose={() => setSelectedProduct(null)}
-        />
-      )}
     </section>
   );
 };

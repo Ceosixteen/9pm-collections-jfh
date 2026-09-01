@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { INITIAL_KNOWLEDGE_BASE, DEFAULT_TELEGRAM_CONFIG } from '../../src/pages/nine-collection/data/perfumesData.js';
 import { KnowledgeBase, TelegramConfig, Order } from '../../src/pages/nine-collection/types.js';
 import { db, setDoc, doc, collection, getDocs, deleteDoc, query, orderBy, limit, firebaseWebApiKey } from '../../src/lib/firebase.js';
-import { generateEmailSignInLink, uploadImageToStorage, listCollectionDocuments } from './firebaseAdmin.js';
+import { generateEmailSignInLink, uploadImageToStorage } from './firebaseAdmin.js';
 import { buildSignInEmailHtml } from './emailTemplates.js';
 import * as nineCollectionCatalog from './catalogs/nineCollection.js';
 import * as hawasCatalog from './catalogs/hawas.js';
@@ -1463,7 +1463,12 @@ ${recentChatContext}
   app.get('/api/products', async (req, res) => {
     try {
       const collectionSlug = typeof req.query.collection === 'string' ? req.query.collection : '';
-      let products = await listCollectionDocuments<StoredProduct>('products', 1000);
+      // NOTE: listCollectionDocuments() in firebaseAdmin.ts reads this far
+      // faster over REST, but it needs a valid FIREBASE_SERVICE_ACCOUNT_JSON
+      // and the one configured in production is currently placeholder text.
+      // Switch this over once that env var holds the real service-account key.
+      const snapshot = await getDocs(query(collection(db, 'products'), limit(1000)));
+      let products = snapshot.docs.map((d) => d.data() as StoredProduct);
       if (collectionSlug) {
         products = products.filter((p) => p.collectionSlug === collectionSlug);
       }
@@ -1656,7 +1661,9 @@ ${recentChatContext}
   // GET Every collection (public — used for homepage/nav listings)
   app.get('/api/collections', async (req, res) => {
     try {
-      const collections = (await listCollectionDocuments<StoredCollection>('collections', 200))
+      const snapshot = await getDocs(query(collection(db, 'collections'), limit(200)));
+      const collections = snapshot.docs
+        .map((d) => d.data() as StoredCollection)
         .filter((c) => c.isActive !== false)
         .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
 
