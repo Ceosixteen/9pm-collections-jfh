@@ -79,20 +79,29 @@ for DOMAIN in jubafashionhub.link admin.jubafashionhub.link; do
   "$VERCEL" alias set "$DEPLOY_URL" "$DOMAIN"
 done
 
-# Confirm the live domain really serves this deployment. Vercel stamps the
-# deployment id into x-vercel-id, so a stale alias is visible here rather than
-# being discovered later by a customer.
+# Confirm both domains actually resolve to this deployment by asking Vercel
+# which aliases it holds. This is checked against the API rather than by
+# fetching the site: response headers don't carry the deployment id, and
+# comparing the served JS bundle hash gives false alarms because Vercel's
+# build environment produces different content hashes than a local build.
 echo ""
-echo "🔍 Verifying jubafashionhub.link serves this deployment..."
-EXPECTED_ID=$(printf '%s' "$DEPLOY_URL" | sed -E 's|https://([a-z0-9]+)-.*|\1|')
-LIVE_HEADERS=$(curl -sS -m 30 -D - -o /dev/null https://jubafashionhub.link/ || true)
+echo "🔍 Verifying aliases resolve to this deployment..."
+ALIASES=$("$VERCEL" inspect "$DEPLOY_URL" 2>&1 || true)
 
-if printf '%s' "$LIVE_HEADERS" | grep -qi "$EXPECTED_ID"; then
-  echo "   ✅ Confirmed live."
-else
-  echo "   ⚠️  Could not confirm from response headers (CDN may still be"
-  echo "      propagating). Re-check in a moment:"
-  echo "      curl -sI https://jubafashionhub.link | grep -i x-vercel-id"
+VERIFY_FAILED=0
+for DOMAIN in jubafashionhub.link admin.jubafashionhub.link; do
+  if printf '%s' "$ALIASES" | grep -q "https://$DOMAIN\b"; then
+    echo "   ✅ $DOMAIN"
+  else
+    echo "   ❌ $DOMAIN is NOT pointing at this deployment"
+    VERIFY_FAILED=1
+  fi
+done
+
+if [ "$VERIFY_FAILED" -eq 1 ]; then
+  echo ""
+  echo "❌ Deployment built but at least one domain was not aliased to it."
+  exit 1
 fi
 
 echo ""
