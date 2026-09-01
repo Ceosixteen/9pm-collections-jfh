@@ -3,7 +3,7 @@ import crypto from 'crypto';
 import { INITIAL_KNOWLEDGE_BASE, DEFAULT_TELEGRAM_CONFIG } from '../../src/pages/nine-collection/data/perfumesData.js';
 import { KnowledgeBase, TelegramConfig, Order } from '../../src/pages/nine-collection/types.js';
 import { db, setDoc, doc, collection, getDocs, deleteDoc, query, orderBy, limit, firebaseWebApiKey } from '../../src/lib/firebase.js';
-import { generateEmailSignInLink, uploadImageToStorage } from './firebaseAdmin.js';
+import { generateEmailSignInLink, uploadImageToStorage, listCollectionDocuments } from './firebaseAdmin.js';
 import { buildSignInEmailHtml } from './emailTemplates.js';
 import * as nineCollectionCatalog from './catalogs/nineCollection.js';
 import * as hawasCatalog from './catalogs/hawas.js';
@@ -1463,8 +1463,7 @@ ${recentChatContext}
   app.get('/api/products', async (req, res) => {
     try {
       const collectionSlug = typeof req.query.collection === 'string' ? req.query.collection : '';
-      const snapshot = await getDocs(query(collection(db, 'products'), limit(1000)));
-      let products = snapshot.docs.map((d) => d.data() as StoredProduct);
+      let products = await listCollectionDocuments<StoredProduct>('products', 1000);
       if (collectionSlug) {
         products = products.filter((p) => p.collectionSlug === collectionSlug);
       }
@@ -1472,11 +1471,9 @@ ${recentChatContext}
         .filter((p) => p.isActive !== false)
         .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
 
-      // Serve the catalogue from Vercel's CDN. Reading it means pulling every
-      // product document through the Firestore *client* SDK from inside a
-      // serverless function, which takes 8-25s once the catalogue passes a
-      // hundred or so items — slow enough that the storefront's category rows
-      // were still waiting on the request when visitors gave up and left.
+      // Also serve the catalogue from Vercel's CDN. The REST read above is
+      // fast, but this endpoint is hit on every storefront page load and the
+      // data behind it changes only when an admin edits it.
       //
       // The catalogue only changes when an admin edits it, so one visitor
       // every five minutes absorbs that cost and everyone else is served from
@@ -1659,9 +1656,7 @@ ${recentChatContext}
   // GET Every collection (public — used for homepage/nav listings)
   app.get('/api/collections', async (req, res) => {
     try {
-      const snapshot = await getDocs(query(collection(db, 'collections'), limit(200)));
-      const collections = snapshot.docs
-        .map((d) => d.data() as StoredCollection)
+      const collections = (await listCollectionDocuments<StoredCollection>('collections', 200))
         .filter((c) => c.isActive !== false)
         .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
 

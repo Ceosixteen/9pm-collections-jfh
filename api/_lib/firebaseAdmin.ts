@@ -162,3 +162,88 @@ export async function uploadImageToStorage(
   const encodedPath = encodeURIComponent(objectPath);
   return `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(firebaseStorageBucket)}/o/${encodedPath}?alt=media`;
 }
+
+// ---------------------------------------------------------------------------
+// Firestore reads over REST
+// ---------------------------------------------------------------------------
+//
+// The storefront's catalogue endpoints used to read Firestore through the
+// *client* SDK (`getDocs`). That SDK opens a WebChannel/gRPC stream and
+// expects a long-lived browser session; inside a serverless function each
+// invocation pays the full connection setup again, which pushed
+// /api/products to 8-45s once the catalogue passed a hundred documents.
+//
+// The REST API is a single authenticated HTTPS GET with no stream to
+// establish, so it returns in well under a second from the same function.
+// This mirrors the approach already taken elsewhere in this file: talk to
+// Google's REST endpoints directly instead of pulling in a heavy SDK.
+
+/** Unwraps one Firestore REST `Value` into its plain JavaScript equivalent. */
+function decodeValue(value: any): unknown {
+  if (value == null) return null;
+  if ('nullValue' in value) return null;
+  if ('booleanValue' in value) return value.booleanValue;
+  if ('stringValue' in value) return value.stringValue;
+  if ('integerValue' in value) return Number(value.integerValue);
+  if ('doubleValue' in value) return value.doubleValue;
+  if ('timestampValue' in value) return value.timestampValue;
+  if ('bytesValue' in value) return value.bytesValue;
+  if ('referenceValue' in value) return value.referenceValue;
+  if ('geoPointValue' in value) return value.geoPointValue;
+  if ('arrayValue' in value) {
+    return (value.arrayValue.values ?? []).map(decodeValue);
+  }
+  if ('mapValue' in value) {
+    return decodeFields(value.mapValue.fields ?? {});
+  }
+  return null;
+}
+
+function decodeFields(fields: Record<string, any>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(fields)) {
+    out[key] = decodeValue(value);
+  }
+  return out;
+}
+
+/**
+ * Reads every document in a top-level Firestore collection via the REST API,
+ * following pagination until the collection is exhausted or `maxDocuments` is
+ * reached. Documents are returned as plain objects, matching what
+ * `snapshot.docs.map((d) => d.data())` produced before.
+ */
+export async function listCollectionDocuments<T = Record<string, unknown>>(
+  collectionId: string,
+  maxDocuments = 1000,
+): Promise<T[]> {
+  const accessToken = await getGoogleAccessToken();
+  const { project_id: projectId } = loadServiceAccount();
+  const baseUrl = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${encodeURIComponent(collectionId)}`;
+
+  const documents: T[] = [];
+  let pageToken: string | undefined;
+
+  do {
+    const params = new URLSearchParams({
+      pageSize: String(Math.min(300, maxDocuments - documents.length)),
+    });
+    if (pageToken) params.set('pageToken', pageToken);
+
+    const res = await fetch(`${baseUrl}?${params}`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+
+    if (!res.ok) {
+      throw new Error(`Firestore REST read of "${collectionId}" failed (HTTP ${res.status}): ${await res.text()}`);
+    }
+
+    const body: any = await res.json();
+    for (const doc of body.documents ?? []) {
+      documents.push(decodeFields(doc.fields ?? {}) as T);
+    }
+    pageToken = body.nextPageToken;
+  } while (pageToken && documents.length < maxDocuments);
+
+  return documents;
+}
