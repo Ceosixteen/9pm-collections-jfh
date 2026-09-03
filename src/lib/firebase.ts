@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, doc, setDoc, getDocs, getDoc, deleteDoc, query, orderBy, limit, where } from 'firebase/firestore';
+import { getFirestore, collection, doc, setDoc, getDocs, getDoc, deleteDoc, query, orderBy, limit, where, runTransaction, updateDoc } from 'firebase/firestore';
 import { readFileSync } from 'fs';
 import path from 'path';
 
@@ -21,4 +21,4 @@ const app = initializeApp({
 export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId || '(default)');
 export const firebaseWebApiKey: string = firebaseConfig.apiKey;
 export const firebaseStorageBucket: string = firebaseConfig.storageBucket;
-export { collection, doc, setDoc, getDocs, getDoc, deleteDoc, query, orderBy, limit, where };
+export { collection, doc, setDoc, getDocs, getDoc, deleteDoc, query, orderBy, limit, where, runTransaction, updateDoc };

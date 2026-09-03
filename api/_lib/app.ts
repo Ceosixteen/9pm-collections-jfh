@@ -4,6 +4,7 @@ import { INITIAL_KNOWLEDGE_BASE, DEFAULT_TELEGRAM_CONFIG } from '../../src/pages
 import { KnowledgeBase, TelegramConfig, Order } from '../../src/pages/nine-collection/types.js';
 import { db, setDoc, doc, collection, getDocs, deleteDoc, query, orderBy, limit, firebaseWebApiKey } from '../../src/lib/firebase.js';
 import { generateEmailSignInLink, uploadImageToStorage } from './firebaseAdmin.js';
+import { findShortfalls, reserveStock, releaseStock } from './inventory.js';
 import { buildSignInEmailHtml } from './emailTemplates.js';
 import * as nineCollectionCatalog from './catalogs/nineCollection.js';
 import * as hawasCatalog from './catalogs/hawas.js';
@@ -1344,6 +1345,22 @@ ${recentChatContext}
         return res.status(400).json({ error: 'Missing required order fields' });
       }
 
+      // Check availability before building the order so a sold-out item is
+      // reported as a clear, actionable message rather than surfacing as a
+      // failed reservation half way through checkout.
+      const shortfalls = await findShortfalls(items);
+      if (shortfalls.length > 0) {
+        const detail = shortfalls
+          .map((s) => (s.available === 0
+            ? `${s.productName} is sold out`
+            : `${s.productName} has only ${s.available} left`))
+          .join('; ');
+        return res.status(409).json({
+          error: `${detail}. Please adjust your cart and try again.`,
+          shortfalls,
+        });
+      }
+
       const orderId = `JFH-${Math.floor(100000 + Math.random() * 900000)}`;
       const newOrder: Order = {
         id: orderId,
@@ -1370,10 +1387,29 @@ ${recentChatContext}
         telegramNotified: false,
       };
 
-      // 1. Persist to Firestore FIRST (with retry). If all retries fail, a
-      //    real error is thrown and the customer is told to try again — we
-      //    never confirm an order that wasn't saved.
-      await saveOrderToFirestore(newOrder);
+      // 1. Reserve stock BEFORE saving. Reserving is the step that can
+      //    legitimately fail (someone else just bought the last unit), and a
+      //    failure here must not leave a saved order behind. Reservation is
+      //    atomic per item and unwinds itself if any line can't be filled.
+      let lowStock: Array<{ productId: string; productName: string; remaining: number }> = [];
+      try {
+        lowStock = await reserveStock(items);
+      } catch (stockError: any) {
+        return res.status(409).json({
+          error: stockError?.message || 'One of these items just sold out. Please adjust your cart.',
+        });
+      }
+
+      // 2. Persist to Firestore (with retry). If all retries fail, a real
+      //    error is thrown and the customer is told to try again — we never
+      //    confirm an order that wasn't saved. Stock is returned to the shelf
+      //    so a failed save doesn't silently consume inventory.
+      try {
+        await saveOrderToFirestore(newOrder);
+      } catch (saveError) {
+        await releaseStock(items).catch(() => {});
+        throw saveError;
+      }
       ordersStore.unshift(newOrder);
 
       // 2. ONLY AFTER the order is safely in the database, notify via Telegram.
@@ -1409,6 +1445,31 @@ ${recentChatContext}
           }
         } catch (tgErr: any) {
           telegramError = tgErr?.message || String(tgErr);
+        }
+
+        // Follow-up alert for anything this order pushed to a low level.
+        // Sent separately so a failure here can never affect the order
+        // notification above, which is the one that actually matters.
+        if (lowStock.length > 0) {
+          try {
+            const lines = lowStock
+              .map((s) => (s.remaining === 0
+                ? `🔴 <b>${s.productName}</b> — SOLD OUT`
+                : `🟠 <b>${s.productName}</b> — ${s.remaining} left`))
+              .join('\n');
+
+            await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                chat_id: chatId,
+                text: `⚠️ <b>LOW STOCK</b> (after order ${orderId})\n\n${lines}\n\nRestock from the back office.`,
+                parse_mode: 'HTML',
+              }),
+            });
+          } catch {
+            // Non-critical: the order already went through.
+          }
         }
       }
 
@@ -2369,6 +2430,21 @@ ${recentChatContext}
 
       if (!targetOrder) {
         return res.status(404).json({ error: 'Order not found' });
+      }
+
+      // Cancelling puts the goods back on the shelf. Guarded by the previous
+      // status so re-cancelling an already-cancelled order (a double click, a
+      // retried request) cannot credit the same units twice.
+      const wasCanceled = targetOrder.deliveryStatus === 'canceled';
+      if (status === 'canceled' && !wasCanceled) {
+        await releaseStock(targetOrder.items || []).catch((err) => {
+          console.error(`Failed to restock canceled order ${id}:`, err);
+        });
+      } else if (wasCanceled && status !== 'canceled') {
+        // Reopening a cancelled order takes the stock back out again.
+        await reserveStock(targetOrder.items || []).catch((err) => {
+          console.error(`Failed to re-reserve stock for reopened order ${id}:`, err);
+        });
       }
 
       targetOrder.deliveryStatus = status;
