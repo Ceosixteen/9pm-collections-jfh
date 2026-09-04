@@ -41,7 +41,19 @@ DEPLOY_OUTPUT=$("$VERCEL" deploy --prod --yes) || {
   exit 1
 }
 
-DEPLOY_URL=$(printf '%s' "$DEPLOY_OUTPUT" | grep -oE 'https://[a-z0-9-]+\.vercel\.app' | tail -1)
+# Recent CLI versions emit a JSON envelope on stdout; older ones print the
+# bare URL. Prefer the structured field and fall back to a scan of the text.
+DEPLOY_URL=$(printf '%s' "$DEPLOY_OUTPUT" | node -e "
+  let s='';
+  process.stdin.on('data', d => s += d).on('end', () => {
+    try {
+      const url = JSON.parse(s)?.deployment?.url;
+      if (url) return process.stdout.write(url.startsWith('http') ? url : 'https://' + url);
+    } catch {}
+    const match = s.match(/https:\/\/[a-z0-9-]+\.vercel\.app/);
+    if (match) process.stdout.write(match[0]);
+  });
+" 2>/dev/null || true)
 
 # Fallback: some CLI versions return before printing the final URL. Resolve it
 # from the API instead, but only accept a deployment created after this script
