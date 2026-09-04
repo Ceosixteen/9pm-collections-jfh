@@ -10,6 +10,7 @@ import { HelpRequestsView } from './components/HelpRequestsView';
 import { LeadsView } from './components/LeadsView';
 import { CampaignsView } from './components/CampaignsView';
 import { ProductsView } from './components/ProductsView';
+import { InventoryView } from './components/InventoryView';
 import { CollectionsView } from './components/CollectionsView';
 
 export default function App() {
@@ -66,6 +67,7 @@ export default function App() {
     overview: { title: 'Overview', subtitle: 'Everything at a glance, across every collection.' },
     orders: { title: 'Orders', subtitle: 'Every order placed across all landing pages.' },
     products: { title: 'Products', subtitle: 'Add, edit, import and export your entire product catalogue.' },
+    inventory: { title: 'Inventory', subtitle: 'Stock levels across every product. Restock in bulk.' },
     collections: { title: 'Collections', subtitle: 'Create and edit landing pages — no code, no deploy.' },
     clients: { title: 'Clients', subtitle: 'Customers aggregated by phone number, across all collections.' },
     pages: { title: 'Landing Pages', subtitle: 'Sales and traffic broken down per storefront.' },
@@ -88,6 +90,7 @@ export default function App() {
           {activeView === 'overview' && <OverviewView onUnauthorized={handleUnauthorized} />}
           {activeView === 'orders' && <OrdersView onUnauthorized={handleUnauthorized} />}
           {activeView === 'products' && <ProductsView onUnauthorized={handleUnauthorized} />}
+          {activeView === 'inventory' && <InventoryView onUnauthorized={handleUnauthorized} />}
           {activeView === 'collections' && <CollectionsView onUnauthorized={handleUnauthorized} />}
           {activeView === 'clients' && <ClientsView onUnauthorized={handleUnauthorized} />}
           {activeView === 'pages' && <LandingPagesView onUnauthorized={handleUnauthorized} />}
