@@ -14,6 +14,7 @@ import {
   COLLECTION_LABELS, COLLECTION_BADGE_COLORS, collectionRoute, addToCartRoute,
 } from '../../lib/collectionRoutes';
 import { trackPageview } from '../../lib/trackPageview';
+import { trackViewContent } from '../../lib/metaPixel';
 
 /** One labelled attribute row, rendered only when the product carries it. */
 const Spec: React.FC<{ label: string; value?: string }> = ({ label, value }) => {
@@ -63,6 +64,20 @@ export default function App() {
     () => catalogue?.find((p) => p.id === productId) ?? null,
     [catalogue, productId],
   );
+
+  // Report the product view to Meta once it resolves. Keyed on the id rather
+  // than the object so moving between products re-reports, but a re-render of
+  // the same product does not.
+  useEffect(() => {
+    if (!product) return;
+    trackViewContent({
+      productId: product.id,
+      productName: product.name,
+      priceUSD: product.priceUSD,
+      category: COLLECTION_LABELS[product.collectionSlug] || product.collectionSlug,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [product?.id]);
 
   // Scroll to the top whenever the visitor moves between products, otherwise
   // clicking a recommendation leaves them halfway down the previous page.

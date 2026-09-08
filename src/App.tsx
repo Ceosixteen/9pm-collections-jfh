@@ -18,6 +18,7 @@ import LandingApp from './pages/landing/App';
 import CollectionApp from './pages/collection/App';
 import ProductApp from './pages/product/App';
 import { ImageRecovery } from './components/ImageRecovery';
+import { MetaPixel } from './components/MetaPixel';
 
 export default function App() {
   // The admin back office is served from its own subdomain
@@ -43,6 +44,8 @@ export default function App() {
   return (
     <>
       <ImageRecovery />
+      {/* Storefront only — deliberately after the admin early-return above. */}
+      <MetaPixel />
       <Routes>
         <Route path="/" element={<HomeApp />} />
         <Route path="/collections/9pm" element={<NineCollectionApp />} />
