@@ -18,6 +18,10 @@ export interface CatalogueProduct {
   description?: string;
   priceUSD: number;
   originalPriceUSD?: number;
+  /** Authoritative SSP prices from Firestore — these are what checkout charges,
+   *  so display must use them rather than converting from USD. */
+  priceSSP?: number;
+  originalPriceSSP?: number;
   image?: string;
   badge?: string;
   collectionSlug: string;

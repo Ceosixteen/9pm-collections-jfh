@@ -131,7 +131,8 @@ export default function App() {
   const colRoute = collectionRoute(product.collectionSlug);
   const whatsappHref =
     `https://wa.me/211911267703?text=${encodeURIComponent(
-      `Hi Juba Fashion Hub, I'd like to order: ${product.name} ($${product.priceUSD}).`,
+      `Hi Juba Fashion Hub, I'd like to order: ${product.name} `
+      + `($${product.priceUSD} / SSP ${(product.priceSSP || product.priceUSD * 8000).toLocaleString()}).`,
     )}`;
 
   return (
@@ -210,6 +211,8 @@ export default function App() {
             <OfferPanel
               priceUSD={product.priceUSD}
               originalPriceUSD={product.originalPriceUSD}
+              priceSSP={product.priceSSP}
+              originalPriceSSP={product.originalPriceSSP}
               stockCount={product.stockCount}
             />
 

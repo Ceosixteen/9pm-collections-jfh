@@ -5,10 +5,17 @@ import { useSameDayCountdown } from '../../landing/lib/useSameDayCountdown';
 interface OfferPanelProps {
   priceUSD: number;
   originalPriceUSD?: number;
+  /** Stored SSP price — what checkout actually charges. */
+  priceSSP?: number;
+  originalPriceSSP?: number;
   stockCount?: number;
 }
 
-const SSP_RATE = 8000;
+// Only used to derive an SSP figure for a product that somehow has none.
+// The stored priceSSP is always preferred: it is what the cart charges, so
+// showing a converted figure instead could quote a customer a price we then
+// don't honour.
+const SSP_FALLBACK_RATE = 8000;
 const LOW_STOCK_THRESHOLD = 5;
 
 const Digit: React.FC<{ value: number; label: string }> = ({ value, label }) => (
@@ -31,11 +38,16 @@ const Digit: React.FC<{ value: number; label: string }> = ({ value, label }) => 
  * because orders decrement it. A timer that resets on refresh or a "was" price
  * that never existed teaches customers to discount everything else on the page.
  */
-export const OfferPanel: React.FC<OfferPanelProps> = ({ priceUSD, originalPriceUSD, stockCount }) => {
+export const OfferPanel: React.FC<OfferPanelProps> = ({
+  priceUSD, originalPriceUSD, priceSSP, originalPriceSSP, stockCount,
+}) => {
   const { hours, minutes, seconds, isBeforeCutoff } = useSameDayCountdown();
 
   const hasDiscount = Boolean(originalPriceUSD && originalPriceUSD > priceUSD);
   const savings = hasDiscount ? (originalPriceUSD as number) - priceUSD : 0;
+  const sspPrice = priceSSP || priceUSD * SSP_FALLBACK_RATE;
+  const originalSspPrice = originalPriceSSP
+    || (originalPriceUSD ? originalPriceUSD * SSP_FALLBACK_RATE : sspPrice);
   const percentOff = hasDiscount ? Math.round((savings / (originalPriceUSD as number)) * 100) : 0;
   const isLowStock = typeof stockCount === 'number' && stockCount > 0 && stockCount <= LOW_STOCK_THRESHOLD;
   const isSoldOut = typeof stockCount === 'number' && stockCount <= 0;
@@ -57,14 +69,28 @@ export const OfferPanel: React.FC<OfferPanelProps> = ({ priceUSD, originalPriceU
 
       <div className="p-4 space-y-3.5">
 
-        <div className="flex items-baseline gap-2.5 flex-wrap">
-          <span className="text-3xl font-black text-[#B24BF3]">${priceUSD}</span>
+        {/* Both currencies given real weight. Most customers here price in
+            SSP, so burying it as grey small print under the dollar figure
+            makes them do the conversion themselves before they can decide. */}
+        <div>
+          <div className="flex items-baseline gap-2 flex-wrap">
+            <span className="text-3xl font-black text-[#B24BF3]">${priceUSD}</span>
+            <span className="text-slate-300 text-xl font-light">/</span>
+            <span className="text-xl sm:text-2xl font-black text-slate-800">
+              SSP {sspPrice.toLocaleString()}
+            </span>
+          </div>
+
           {hasDiscount && (
-            <span className="text-lg text-slate-400 line-through">${originalPriceUSD}</span>
+            <p className="text-xs text-slate-400 mt-1">
+              <span className="line-through">
+                ${originalPriceUSD} / SSP {originalSspPrice.toLocaleString()}
+              </span>
+              <span className="ml-1.5 font-bold text-emerald-600">
+                you save ${savings} / SSP {(originalSspPrice - sspPrice).toLocaleString()}
+              </span>
+            </p>
           )}
-          <span className="text-xs text-slate-500">
-            SSP {(priceUSD * SSP_RATE).toLocaleString()}
-          </span>
         </div>
 
         {/* The genuine standing offer: bundle pricing applied in the cart. */}
