@@ -36,6 +36,7 @@ const NEEDS: NeedCard[] = [
       { label: 'The 9 Collection', to: '/collections/9pm' },
       { label: 'Rasasi Hawas', to: '/collections/hawas' },
       { label: "Bade'e Al Oud", to: '/collections/badee-al-oud' },
+      { label: 'Calvin Klein', to: '/collections/calvin-klein' },
       { label: 'For Women', to: '/collections/signature-women' },
       { label: 'For Men', to: '/collections/signature-men' },
     ],

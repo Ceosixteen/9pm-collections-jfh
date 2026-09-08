@@ -23,6 +23,7 @@ const COLLECTION_ROUTES: Record<string, string> = {
   'nivea-spray': '/collections/nivea-spray',
   'nivea-lotion': '/collections/nivea-lotion',
   pantene: '/collections/pantene',
+  'calvin-klein': '/collections/calvin-klein',
 };
 
 interface ApiProduct {
@@ -139,7 +140,7 @@ export const BestSellers: React.FC = () => {
             href="#all-collections"
             className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-bold text-[#B24BF3] hover:underline"
           >
-            See all 15 collections
+            See all 16 collections
             <ArrowRight className="w-4 h-4" />
           </a>
         </div>

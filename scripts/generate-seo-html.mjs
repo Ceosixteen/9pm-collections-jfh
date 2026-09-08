@@ -175,7 +175,8 @@ const PAGES = [
     ['signature-women', 'Signature Fragrances for Women', 'Explore authentic Lattafa signature fragrances for women in Juba, from fruity florals to gourmand and oud favorites.', '/images/signature_women_placeholder.svg'],
     ['nivea-spray', 'Nivea Deodorant Spray Collection', 'Shop Nivea Deodorant Spray in Juba — Dry Comfort, Black & White Invisible, Protect & Care, Fresh Natural, Men Sensitive and Women Fresh Power. 6 variants at $7 each, or bundle all 6 for just $35.', '/images/nivea_spray_dry_comfort.png'],
     ['nivea-lotion', 'Nivea Body Lotion Collection', 'Shop Nivea Body Lotion in Juba — Aloe Hydration, Express Hydration, Soft Milk and Cocoa Butter. 4 deeply moisturising variants at $13 each, with free express delivery.', '/images/nivea_lotion_aloe_hydration.png'],
-    ['pantene', 'Pantene Pro-V Shampoo Collection', 'Shop Pantene Pro-V Shampoo in Juba — Anti-Dandruff, Classic Clean, Moisture Renewal, Smooth & Sleek, Volume & Fullness, and Repair & Protect. 6 variants at $8 each with free express delivery.', '/images/pantene_anti_dandruff.jpg'],
+    ['calvin-klein', 'Calvin Klein Collection', 'Buy authentic Calvin Klein fragrances in Juba — CK One 100ml and 200ml, plus Eternity for Men. Free delivery across Juba, cash on delivery.', '/images/ck_one.jpg'],
+  ['pantene', 'Pantene Pro-V Shampoo Collection', 'Shop Pantene Pro-V Shampoo in Juba — Anti-Dandruff, Classic Clean, Moisture Renewal, Smooth & Sleek, Volume & Fullness, and Repair & Protect. 6 variants at $8 each with free express delivery.', '/images/pantene_anti_dandruff.jpg'],
   ].map(([slug, name, description, image]) => ({
     route: `/collections/${slug}`,
     outFile: `collections/${slug}/index.html`,

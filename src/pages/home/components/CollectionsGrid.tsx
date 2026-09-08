@@ -126,6 +126,14 @@ const COLLECTIONS: CollectionCard[] = [
     badge: 'Body Care',
   },
   {
+    slug: 'calvin-klein',
+    to: '/collections/calvin-klein',
+    name: 'Calvin Klein Collection',
+    subtitle: 'CK One 100ml & 200ml, plus Eternity for Men',
+    image: '/images/ck_one.jpg',
+    badge: 'Fragrances',
+  },
+  {
     slug: 'pantene',
     to: '/collections/pantene',
     name: 'Pantene Pro-V Shampoo',

@@ -22,6 +22,7 @@ const COLLECTIONS: CollectionCard[] = [
   { slug: 'khamrah', to: '/collections/khamrah', name: 'Lattafa Khamrah', category: 'Fragrances', image: '/images/khamrah_placeholder.svg' },
   { slug: 'signature-women', to: '/collections/signature-women', name: 'Signatures for Women', category: 'Fragrances', image: '/images/signature_women_placeholder.svg' },
   { slug: 'signature-men', to: '/collections/signature-men', name: 'Signatures for Men', category: 'Fragrances', image: '/images/signature_men_placeholder.svg' },
+  { slug: 'calvin-klein', to: '/collections/calvin-klein', name: 'Calvin Klein', category: 'Fragrances', image: '/images/ck_one.jpg' },
   { slug: 'cerave', to: '/collections/cerave', name: 'CeraVe Skincare', category: 'Skincare', image: '/images/cerave_foaming_cleanser.jpg' },
   { slug: 'medix', to: '/collections/medix', name: 'Medix 5.5 Body Care', category: 'Body Care', image: '/images/medix_placeholder.svg' },
   { slug: 'nivea-lotion', to: '/collections/nivea-lotion', name: 'Nivea Body Lotion', category: 'Body Care', image: '/images/nivea_lotion_aloe_hydration.png' },
@@ -68,7 +69,7 @@ export const AllCollections: React.FC = () => {
             Everything we stock
           </span>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900">
-            All 15 collections
+            All 16 collections
           </h2>
         </div>
 
