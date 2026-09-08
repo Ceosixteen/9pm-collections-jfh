@@ -8,13 +8,12 @@ import { Header } from '../home/components/Header';
 import { Footer } from '../home/components/Footer';
 import { RecentOrdersToast } from '../home/components/RecentOrdersToast';
 import { ProductRecommendations } from './components/ProductRecommendations';
+import { OfferPanel } from './components/OfferPanel';
 import { fetchCatalogue, CatalogueProduct } from '../../lib/productsCache';
 import {
   COLLECTION_LABELS, COLLECTION_BADGE_COLORS, collectionRoute, addToCartRoute,
 } from '../../lib/collectionRoutes';
 import { trackPageview } from '../../lib/trackPageview';
-
-const SSP_RATE = 8000;
 
 /** One labelled attribute row, rendered only when the product carries it. */
 const Spec: React.FC<{ label: string; value?: string }> = ({ label, value }) => {
@@ -115,9 +114,6 @@ export default function App() {
   const label = COLLECTION_LABELS[product.collectionSlug] || product.collectionSlug;
   const badgeColor = COLLECTION_BADGE_COLORS[product.collectionSlug] || 'bg-slate-800 text-white';
   const colRoute = collectionRoute(product.collectionSlug);
-  const hasDiscount = Boolean(product.originalPriceUSD && product.originalPriceUSD > product.priceUSD);
-  const savings = hasDiscount ? (product.originalPriceUSD as number) - product.priceUSD : 0;
-
   const whatsappHref =
     `https://wa.me/211911267703?text=${encodeURIComponent(
       `Hi Juba Fashion Hub, I'd like to order: ${product.name} ($${product.priceUSD}).`,
@@ -196,20 +192,11 @@ export default function App() {
               </div>
             )}
 
-            <div className="flex items-baseline gap-2.5 mb-1">
-              <span className="text-3xl font-black text-[#B24BF3]">${product.priceUSD}</span>
-              {hasDiscount && (
-                <>
-                  <span className="text-base text-slate-400 line-through">${product.originalPriceUSD}</span>
-                  <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black">
-                    SAVE ${savings}
-                  </span>
-                </>
-              )}
-            </div>
-            <p className="text-xs text-slate-500 mb-5">
-              SSP {(product.priceUSD * SSP_RATE).toLocaleString()} · Pay cash on delivery
-            </p>
+            <OfferPanel
+              priceUSD={product.priceUSD}
+              originalPriceUSD={product.originalPriceUSD}
+              stockCount={product.stockCount}
+            />
 
             <div className="flex flex-col sm:flex-row gap-2.5 mb-5">
               <Link

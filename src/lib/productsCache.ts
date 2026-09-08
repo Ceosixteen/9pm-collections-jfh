@@ -27,6 +27,14 @@ export interface CatalogueProduct {
   notesTop?: string[];
   notesMiddle?: string[];
   notesBase?: string[];
+  /** Live stock, kept accurate by the order flow — drives the units-left warning. */
+  stockCount?: number;
+  volume?: string;
+  concentration?: string;
+  fragranceFamily?: string;
+  projection?: string;
+  longevity?: string;
+  bestTimeToWear?: string;
 }
 
 let inFlight: Promise<CatalogueProduct[]> | null = null;
