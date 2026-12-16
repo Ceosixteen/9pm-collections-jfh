@@ -2,8 +2,14 @@ import express from 'express';
 import crypto from 'crypto';
 import { INITIAL_KNOWLEDGE_BASE, DEFAULT_TELEGRAM_CONFIG } from '../../src/pages/nine-collection/data/perfumesData.js';
 import { KnowledgeBase, TelegramConfig, Order } from '../../src/pages/nine-collection/types.js';
-import { db, setDoc, doc, collection, getDocs, deleteDoc, query, orderBy, limit, firebaseWebApiKey } from '../../src/lib/firebase.js';
-import { generateEmailSignInLink, uploadImageToStorage } from './firebaseAdmin.js';
+import { firebaseWebApiKey } from '../../src/lib/firebase.js';
+import {
+  deleteFirestoreDocument,
+  generateEmailSignInLink,
+  readFirestoreCollection,
+  uploadImageToStorage,
+  writeFirestoreDocument,
+} from './firebaseAdmin.js';
 import { findShortfalls, reserveStock, releaseStock } from './inventory.js';
 import { buildSignInEmailHtml } from './emailTemplates.js';
 import * as nineCollectionCatalog from './catalogs/nineCollection.js';
@@ -611,9 +617,7 @@ const LIVE_CATALOG_META: Record<string, { label: string; productType: string }> 
 async function resolveCatalog(storeSlug?: string): Promise<Catalog> {
   const slug = storeSlug && LIVE_CATALOG_META[storeSlug] ? storeSlug : 'nine-collection';
   try {
-    const snapshot = await getDocs(query(collection(db, 'products'), limit(1000)));
-    const products = snapshot.docs
-      .map((item) => item.data() as StoredProduct)
+    const products = (await readFirestoreCollection<StoredProduct>('products'))
       .filter((product) => product.collectionSlug === slug && product.isActive !== false && (product.stockCount ?? 1) > 0)
       .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
     if (products.length > 0) {
@@ -686,6 +690,34 @@ function requireAdminAuth(req: express.Request, res: express.Response, next: exp
     return res.status(401).json({ error: 'Unauthorized' });
   }
   next();
+}
+
+type RateLimitEntry = { count: number; resetAt: number };
+const rateLimitStore = new Map<string, RateLimitEntry>();
+
+function rateLimit(name: string, maxRequests: number, windowMs: number) {
+  return (req: express.Request, res: express.Response, next: express.NextFunction) => {
+    const forwarded = req.headers['x-forwarded-for'];
+    const ip = (Array.isArray(forwarded) ? forwarded[0] : forwarded?.split(',')[0])?.trim() || req.ip || 'unknown';
+    const key = `${name}:${ip}`;
+    const now = Date.now();
+    const existing = rateLimitStore.get(key);
+    const entry = !existing || existing.resetAt <= now
+      ? { count: 0, resetAt: now + windowMs }
+      : existing;
+
+    entry.count += 1;
+    rateLimitStore.set(key, entry);
+    res.setHeader('RateLimit-Limit', String(maxRequests));
+    res.setHeader('RateLimit-Remaining', String(Math.max(0, maxRequests - entry.count)));
+
+    if (entry.count > maxRequests) {
+      const retryAfter = Math.max(1, Math.ceil((entry.resetAt - now) / 1000));
+      res.setHeader('Retry-After', String(retryAfter));
+      return res.status(429).json({ error: 'Too many requests. Please wait and try again.' });
+    }
+    next();
+  };
 }
 
 // In-memory state
@@ -870,7 +902,7 @@ async function saveOrderToFirestore(order: Order) {
   let lastErr: unknown;
   for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
     try {
-      await setDoc(doc(db, 'orders', order.id), payload);
+      await writeFirestoreDocument('orders', order.id, payload);
       return; // success
     } catch (err) {
       lastErr = err;
@@ -885,7 +917,7 @@ async function saveOrderToFirestore(order: Order) {
 
 async function saveNotificationToFirestore(notification: Notification) {
   try {
-    await setDoc(doc(db, 'notifications', notification.id), stripUndefined(notification));
+    await writeFirestoreDocument('notifications', notification.id, stripUndefined(notification));
   } catch (err) {
     console.error('Failed to save notification to Firestore:', err);
   }
@@ -894,7 +926,7 @@ async function saveNotificationToFirestore(notification: Notification) {
 async function saveHelpRequestToFirestore(helpData: { customerPhone: string; customerQuery: string; telegramNotified: boolean }) {
   try {
     const id = `HELP-${Date.now()}`;
-    await setDoc(doc(db, 'helpRequests', id), {
+    await writeFirestoreDocument('helpRequests', id, {
       id,
       ...helpData,
       createdAt: new Date().toISOString(),
@@ -945,8 +977,7 @@ function generateAlexFallbackResponse(
 async function getAlexTelegramReply(incomingText: string, senderName: string): Promise<string> {
   let allOrders: Order[] = [...ordersStore];
   try {
-    const snapshot = await getDocs(query(collection(db, 'orders'), limit(50)));
-    const firestoreOrders = snapshot.docs.map(d => d.data() as Order);
+    const firestoreOrders = (await readFirestoreCollection<Order>('orders')).slice(0, 50);
     const orderMap = new Map<string, Order>();
     firestoreOrders.forEach(o => orderMap.set(o.id, o));
     allOrders.forEach(o => { if (!orderMap.has(o.id)) orderMap.set(o.id, o); });
@@ -957,8 +988,7 @@ async function getAlexTelegramReply(incomingText: string, senderName: string): P
 
   let helpRequests: any[] = [];
   try {
-    const snapshot = await getDocs(query(collection(db, 'helpRequests'), limit(20)));
-    helpRequests = snapshot.docs.map(d => d.data());
+    helpRequests = (await readFirestoreCollection<any>('helpRequests')).slice(0, 20);
   } catch (e) {
     // ignore
   }
@@ -1049,6 +1079,7 @@ INSTRUCTIONS FOR ALEX:
 
 export function createApp(): express.Express {
   const app = express();
+  app.disable('x-powered-by');
   // Default 100kb limit is fine for everything except base64-encoded product
   // photo uploads (POST /api/admin/upload-image) — a base64 string runs ~33%
   // larger than the original file, so a modest few-MB phone photo can exceed
@@ -1057,7 +1088,7 @@ export function createApp(): express.Express {
   app.use(express.json({ limit: '12mb' }));
 
   // --- Admin auth endpoints ---
-  app.post('/api/admin/login', (req, res) => {
+  app.post('/api/admin/login', rateLimit('admin-login', 8, 15 * 60 * 1000), (req, res) => {
     const { username, password } = req.body || {};
     if (!ADMIN_PASSWORD) {
       return res.status(500).json({ error: 'Admin login is not configured yet (missing ADMIN_PASSWORD).' });
@@ -1082,6 +1113,16 @@ export function createApp(): express.Express {
   });
 
   // Helper to format Telegram Order Message for Juba Fashion Hub
+  const escapeTelegramHtml = (value: unknown) => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+  const cleanCustomerText = (value: unknown, maxLength: number) => String(value ?? '')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+    .trim()
+    .slice(0, maxLength);
+
   function formatTelegramOrderMessage(order: Order): string {
     const totalFormatted = order.currency === 'SSP'
       ? `SSP ${order.totalSSP.toLocaleString()}`
@@ -1090,7 +1131,7 @@ export function createApp(): express.Express {
     const itemsText = order.items
       .map(
         (item) =>
-          `• <b>${item.quantity}x ${item.productName}</b>\n  Price: ${order.currency === 'SSP' ? `SSP ${(item.unitPriceUSD * 8000).toLocaleString()}` : `$${item.unitPriceUSD}`}`
+          `• <b>${item.quantity}x ${escapeTelegramHtml(item.productName)}</b>\n  Price: ${order.currency === 'SSP' ? `SSP ${(item.unitPriceUSD * 8000).toLocaleString()}` : `$${item.unitPriceUSD}`}`
       )
       .join('\n');
 
@@ -1099,11 +1140,11 @@ export function createApp(): express.Express {
       : '';
 
     return `🌸 <b>JUBA FASHION HUB - NEW PERFUME ORDER (#${order.id})</b>\n\n` +
-      `👤 <b>Customer Name:</b> ${order.customerName}\n` +
-      `📞 <b>Phone Number:</b> ${order.customerPhone}\n` +
-      `📍 <b>City:</b> ${order.deliveryCity}\n` +
-      `🏠 <b>Delivery Address in Juba:</b> ${order.deliveryAddress}\n` +
-      `💳 <b>Payment Method:</b> ${order.paymentMethod.toUpperCase()}\n` +
+      `👤 <b>Customer Name:</b> ${escapeTelegramHtml(order.customerName)}\n` +
+      `📞 <b>Phone Number:</b> ${escapeTelegramHtml(order.customerPhone)}\n` +
+      `📍 <b>City:</b> ${escapeTelegramHtml(order.deliveryCity)}\n` +
+      `🏠 <b>Delivery Address in Juba:</b> ${escapeTelegramHtml(order.deliveryAddress)}\n` +
+      `💳 <b>Payment Method:</b> ${escapeTelegramHtml(order.paymentMethod.toUpperCase())}\n` +
       `💵 <b>Payment Currency:</b> ${order.currency}\n\n` +
       `🛍️ <b>BOTTLES ORDERED:</b>\n${itemsText}${discountInfo}\n\n` +
       `💰 <b>FINAL AMOUNT DUE:</b> <b>${totalFormatted}</b>\n\n` +
@@ -1113,7 +1154,7 @@ export function createApp(): express.Express {
   }
 
   // 1. Sales Team Chat API Endpoint
-  app.post('/api/chat', async (req, res) => {
+  app.post('/api/chat', rateLimit('customer-chat', 30, 5 * 60 * 1000), async (req, res) => {
     try {
       const { message, chatHistory, selectedCurrency = 'SSP', storeSlug } = req.body;
 
@@ -1313,22 +1354,15 @@ ${recentChatContext}
       console.error('Chat Error:', error);
       return res.status(500).json({
         error: 'Failed to process chat response',
-        details: error?.message || String(error),
       });
     }
   });
 
   // 2. Order Submission & Telegram Bot Integration Endpoint
-  app.post('/api/order', async (req, res) => {
+  app.post('/api/order', rateLimit('create-order', 20, 10 * 60 * 1000), async (req, res) => {
     try {
       const {
         items,
-        subtotalUSD,
-        subtotalSSP,
-        bundleDiscountUSD,
-        bundleDiscountSSP,
-        totalUSD,
-        totalSSP,
         currency,
         customerName,
         customerPhone,
@@ -1345,10 +1379,44 @@ ${recentChatContext}
         return res.status(400).json({ error: 'Missing required order fields' });
       }
 
-      // Check availability before building the order so a sold-out item is
-      // reported as a clear, actionable message rather than surfacing as a
-      // failed reservation half way through checkout.
-      const shortfalls = await findShortfalls(items);
+      if (!Array.isArray(items) || items.length > 25) {
+        return res.status(400).json({ error: 'Invalid order items' });
+      }
+
+      let catalogue: StoredProduct[];
+      catalogue = await readFirestoreCollection<StoredProduct>('products');
+      const productsById = new Map(catalogue.map((product) => [product.id, product]));
+      const verifiedItems = items.map((rawItem: any) => {
+        const productId = typeof rawItem?.productId === 'string' ? rawItem.productId : '';
+        const product = productsById.get(productId);
+        const quantity = Number(rawItem?.quantity);
+        if (!product || product.isActive === false || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+          throw new Error('INVALID_ORDER_ITEM');
+        }
+        return {
+          productId: product.id,
+          productName: product.name,
+          quantity,
+          unitPriceUSD: Number(product.priceUSD),
+          unitPriceSSP: Number(product.priceUSD) * 8000,
+        };
+      });
+
+      const verifiedCurrency = currency === 'USD' ? 'USD' : 'SSP';
+      const verifiedPaymentMethod = ['cod', 'bank_transfer', 'm-gurush'].includes(paymentMethod)
+        ? paymentMethod
+        : 'cod';
+      const totalItemCount = verifiedItems.reduce((sum, item) => sum + item.quantity, 0);
+      const subtotalUSD = verifiedItems.reduce((sum, item) => sum + item.unitPriceUSD * item.quantity, 0);
+      const subtotalSSP = subtotalUSD * 8000;
+      const bundleDiscountUSD = totalItemCount >= 2 ? totalItemCount * 5 : 0;
+      const bundleDiscountSSP = bundleDiscountUSD * 8000;
+      const totalUSD = Math.max(0, subtotalUSD - bundleDiscountUSD);
+      const baseTotalSSP = Math.max(0, subtotalSSP - bundleDiscountSSP);
+      const hasSspDigitalFee = verifiedCurrency === 'SSP' && ['bank_transfer', 'm-gurush'].includes(verifiedPaymentMethod);
+      const totalSSP = hasSspDigitalFee ? Math.round(baseTotalSSP * 1.5) : baseTotalSSP;
+
+      const shortfalls = await findShortfalls(verifiedItems);
       if (shortfalls.length > 0) {
         const detail = shortfalls
           .map((s) => (s.available === 0
@@ -1365,24 +1433,24 @@ ${recentChatContext}
       const newOrder: Order = {
         id: orderId,
         storeSlug: storeSlug || 'nine-collection',
-        items,
+        items: verifiedItems,
         subtotalUSD,
         subtotalSSP,
         bundleDiscountUSD: bundleDiscountUSD || 0,
         bundleDiscountSSP: bundleDiscountSSP || 0,
         totalUSD,
         totalSSP,
-        currency: currency || 'SSP',
-        customerName,
-        customerPhone,
-        customerEmail: customerEmail || '',
-        deliveryCity: deliveryCity || 'Juba',
-        deliveryAddress,
-        notes: notes || '',
-        paymentMethod,
+        currency: verifiedCurrency,
+        customerName: cleanCustomerText(customerName, 100),
+        customerPhone: cleanCustomerText(customerPhone, 40),
+        customerEmail: cleanCustomerText(customerEmail, 254).toLowerCase(),
+        deliveryCity: cleanCustomerText(deliveryCity || 'Juba', 80),
+        deliveryAddress: cleanCustomerText(deliveryAddress, 300),
+        notes: cleanCustomerText(notes, 500),
+        paymentMethod: verifiedPaymentMethod,
         paymentStatus: 'pending',
         deliveryStatus: 'pending',
-        bundleName: bundleName || undefined,
+        bundleName: cleanCustomerText(bundleName, 120) || undefined,
         createdAt: new Date().toISOString(),
         telegramNotified: false,
       };
@@ -1393,7 +1461,7 @@ ${recentChatContext}
       //    atomic per item and unwinds itself if any line can't be filled.
       let lowStock: Array<{ productId: string; productName: string; remaining: number }> = [];
       try {
-        lowStock = await reserveStock(items);
+        lowStock = await reserveStock(verifiedItems);
       } catch (stockError: any) {
         return res.status(409).json({
           error: stockError?.message || 'One of these items just sold out. Please adjust your cart.',
@@ -1407,7 +1475,7 @@ ${recentChatContext}
       try {
         await saveOrderToFirestore(newOrder);
       } catch (saveError) {
-        await releaseStock(items).catch(() => {});
+        await releaseStock(verifiedItems).catch(() => {});
         throw saveError;
       }
       ordersStore.unshift(newOrder);
@@ -1490,7 +1558,10 @@ ${recentChatContext}
       });
     } catch (error: any) {
       console.error('Order Submission Error:', error);
-      return res.status(500).json({ error: 'Failed to process order. Please try again or contact us on WhatsApp.', details: error.message });
+      if (error?.message === 'INVALID_ORDER_ITEM') {
+        return res.status(400).json({ error: 'One or more order items are invalid or unavailable.' });
+      }
+      return res.status(500).json({ error: 'Failed to process order. Please try again or contact us on WhatsApp.' });
     }
   });
 
@@ -1502,7 +1573,7 @@ ${recentChatContext}
     try {
       const { storeSlug, path: pagePath } = req.body || {};
       const id = `pv-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      await setDoc(doc(db, 'pageviews', id), {
+      await writeFirestoreDocument('pageviews', id, {
         id,
         storeSlug: storeSlug || 'unknown',
         path: pagePath || '/',
@@ -1524,12 +1595,7 @@ ${recentChatContext}
   app.get('/api/products', async (req, res) => {
     try {
       const collectionSlug = typeof req.query.collection === 'string' ? req.query.collection : '';
-      // NOTE: listCollectionDocuments() in firebaseAdmin.ts reads this far
-      // faster over REST, but it needs a valid FIREBASE_SERVICE_ACCOUNT_JSON
-      // and the one configured in production is currently placeholder text.
-      // Switch this over once that env var holds the real service-account key.
-      const snapshot = await getDocs(query(collection(db, 'products'), limit(1000)));
-      let products = snapshot.docs.map((d) => d.data() as StoredProduct);
+      let products = await readFirestoreCollection<StoredProduct>('products');
       if (collectionSlug) {
         products = products.filter((p) => p.collectionSlug === collectionSlug);
       }
@@ -1562,9 +1628,7 @@ ${recentChatContext}
   // GET Every product across every collection (admin dashboard)
   app.get('/api/admin/products', requireAdminAuth, async (req, res) => {
     try {
-      const snapshot = await getDocs(query(collection(db, 'products'), limit(1000)));
-      const products = snapshot.docs
-        .map((d) => d.data() as StoredProduct)
+      const products = (await readFirestoreCollection<StoredProduct>('products'))
         .sort((a, b) => {
           const bySlug = (a.collectionSlug || '').localeCompare(b.collectionSlug || '');
           return bySlug !== 0 ? bySlug : (a.sortOrder ?? 999) - (b.sortOrder ?? 999);
@@ -1610,7 +1674,7 @@ ${recentChatContext}
       if (!product.name || !product.collectionSlug) {
         return res.status(400).json({ error: 'name and collectionSlug are required' });
       }
-      await setDoc(doc(db, 'products', product.id), stripUndefined(product));
+      await writeFirestoreDocument('products', product.id, stripUndefined(product));
       return res.json({ success: true, product });
     } catch (err: any) {
       console.error('Error saving product:', err);
@@ -1634,7 +1698,7 @@ ${recentChatContext}
             failed.push({ name: raw?.name, error: 'Missing name or collectionSlug' });
             continue;
           }
-          await setDoc(doc(db, 'products', product.id), stripUndefined(product));
+          await writeFirestoreDocument('products', product.id, stripUndefined(product));
           saved.push(product);
         } catch (e: any) {
           failed.push({ name: raw?.name, error: e?.message || String(e) });
@@ -1670,7 +1734,7 @@ ${recentChatContext}
       const settled = await Promise.allSettled(
         cleanUrls.map(async (url) => {
           const product = await buildDraftProductFromUrl(url, collectionSlug);
-          await setDoc(doc(db, 'products', product.id), stripUndefined(product));
+          await writeFirestoreDocument('products', product.id, stripUndefined(product));
           return product;
         })
       );
@@ -1691,7 +1755,7 @@ ${recentChatContext}
   // DELETE Remove a product
   app.delete('/api/admin/products/:id', requireAdminAuth, async (req, res) => {
     try {
-      await deleteDoc(doc(db, 'products', req.params.id));
+      await deleteFirestoreDocument('products', req.params.id);
       return res.json({ success: true });
     } catch (err: any) {
       console.error('Error deleting product:', err);
@@ -1705,9 +1769,7 @@ ${recentChatContext}
   // fetches this to render the dynamic /collections/:slug page).
   app.get('/api/collections/:routeSlug', async (req, res) => {
     try {
-      const snapshot = await getDocs(query(collection(db, 'collections'), limit(200)));
-      const match = snapshot.docs
-        .map((d) => d.data() as StoredCollection)
+      const match = (await readFirestoreCollection<StoredCollection>('collections'))
         .find((c) => c.routeSlug === req.params.routeSlug && c.isActive !== false);
       if (!match) {
         return res.status(404).json({ error: 'Collection not found' });
@@ -1722,9 +1784,7 @@ ${recentChatContext}
   // GET Every collection (public — used for homepage/nav listings)
   app.get('/api/collections', async (req, res) => {
     try {
-      const snapshot = await getDocs(query(collection(db, 'collections'), limit(200)));
-      const collections = snapshot.docs
-        .map((d) => d.data() as StoredCollection)
+      const collections = (await readFirestoreCollection<StoredCollection>('collections'))
         .filter((c) => c.isActive !== false)
         .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
 
@@ -1742,9 +1802,7 @@ ${recentChatContext}
   // GET Every collection including inactive ones (admin dashboard)
   app.get('/api/admin/collections', requireAdminAuth, async (req, res) => {
     try {
-      const snapshot = await getDocs(query(collection(db, 'collections'), limit(200)));
-      const collections = snapshot.docs
-        .map((d) => d.data() as StoredCollection)
+      const collections = (await readFirestoreCollection<StoredCollection>('collections'))
         .sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999));
       return res.json(collections);
     } catch (err) {
@@ -1760,7 +1818,7 @@ ${recentChatContext}
       if (!coll.label || !coll.routeSlug) {
         return res.status(400).json({ error: 'label and routeSlug are required' });
       }
-      await setDoc(doc(db, 'collections', coll.id), stripUndefined(coll));
+      await writeFirestoreDocument('collections', coll.id, stripUndefined(coll));
       return res.json({ success: true, collection: coll });
     } catch (err: any) {
       console.error('Error saving collection:', err);
@@ -1771,7 +1829,7 @@ ${recentChatContext}
   // DELETE Remove a collection (does not delete its products)
   app.delete('/api/admin/collections/:id', requireAdminAuth, async (req, res) => {
     try {
-      await deleteDoc(doc(db, 'collections', req.params.id));
+      await deleteFirestoreDocument('collections', req.params.id);
       return res.json({ success: true });
     } catch (err: any) {
       console.error('Error deleting collection:', err);
@@ -1785,7 +1843,7 @@ ${recentChatContext}
   // itself) and send it ourselves — the link is otherwise identical to one
   // Firebase would have emailed, so the client-side
   // isSignInWithEmailLink/signInWithEmailLink flow is unaffected.
-  app.post('/api/auth/send-login-link', async (req, res) => {
+  app.post('/api/auth/send-login-link', rateLimit('login-link', 5, 60 * 60 * 1000), async (req, res) => {
     try {
       const { email, redirectPath } = req.body || {};
       const trimmedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -1793,7 +1851,8 @@ ${recentChatContext}
         return res.status(400).json({ error: 'A valid email is required' });
       }
       const safePath = typeof redirectPath === 'string' && redirectPath.startsWith('/') ? redirectPath : '/account';
-      const continueUrl = `${req.protocol}://${req.get('host')}${safePath}`;
+      const publicSiteUrl = (process.env.PUBLIC_SITE_URL || 'https://jubafashionhub.link').replace(/\/$/, '');
+      const continueUrl = `${publicSiteUrl}${safePath}`;
 
       const link = await generateEmailSignInLink(trimmedEmail, continueUrl);
 
@@ -1837,7 +1896,7 @@ ${recentChatContext}
 
   // POST Email capture (homepage newsletter signup). Public — no auth needed
   // to submit an email, matching how /api/track-pageview works.
-  app.post('/api/leads', async (req, res) => {
+  app.post('/api/leads', rateLimit('email-lead', 10, 60 * 60 * 1000), async (req, res) => {
     try {
       const { email, source, storeSlug } = req.body || {};
       const trimmedEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
@@ -1845,7 +1904,7 @@ ${recentChatContext}
         return res.status(400).json({ error: 'A valid email is required' });
       }
       const id = `lead-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      await setDoc(doc(db, 'leads', id), {
+      await writeFirestoreDocument('leads', id, {
         id,
         email: trimmedEmail,
         source: source || 'homepage',
@@ -1862,10 +1921,7 @@ ${recentChatContext}
   // GET Captured leads (admin dashboard)
   app.get('/api/admin/leads', requireAdminAuth, async (req, res) => {
     try {
-      const q = query(collection(db, 'leads'), limit(1000));
-      const snapshot = await getDocs(q);
-      const leads = snapshot.docs
-        .map((d) => d.data())
+      const leads = (await readFirestoreCollection<any>('leads'))
         .sort((a: any, b: any) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       return res.json(leads);
     } catch (err) {
@@ -1877,6 +1933,16 @@ ${recentChatContext}
   // Telegram Webhook Handler for Incoming Client Messages
   app.post('/api/telegram/webhook', async (req, res) => {
     try {
+      const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET || '';
+      if (webhookSecret) {
+        const providedSecret = String(req.get('x-telegram-bot-api-secret-token') || '');
+        const expected = Buffer.from(webhookSecret);
+        const provided = Buffer.from(providedSecret);
+        if (expected.length !== provided.length || !crypto.timingSafeEqual(expected, provided)) {
+          return res.status(401).json({ ok: false });
+        }
+      }
+
       const update = req.body;
       const message = update?.message || update?.edited_message;
 
@@ -1920,7 +1986,7 @@ ${recentChatContext}
   });
 
   // Setup Webhook helper
-  app.post('/api/telegram/setup-webhook', async (req, res) => {
+  app.post('/api/telegram/setup-webhook', requireAdminAuth, async (req, res) => {
     try {
       const { botToken } = req.body;
       const tokenToUse = botToken || process.env.TELEGRAM_BOT_TOKEN || currentTelegramConfig.botToken;
@@ -1929,12 +1995,17 @@ ${recentChatContext}
         return res.status(400).json({ error: 'Bot token required' });
       }
 
-      const host = req.headers['x-forwarded-host'] || req.headers.host;
-      const proto = req.headers['x-forwarded-proto'] || 'https';
-      const webhookUrl = `${proto}://${host}/api/telegram/webhook`;
-
-      const tgUrl = `https://api.telegram.org/bot${tokenToUse}/setWebhook?url=${encodeURIComponent(webhookUrl)}`;
-      const tgRes = await fetch(tgUrl);
+      const publicSiteUrl = (process.env.PUBLIC_SITE_URL || 'https://jubafashionhub.link').replace(/\/$/, '');
+      const webhookUrl = `${publicSiteUrl}/api/telegram/webhook`;
+      const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET || '';
+      const tgRes = await fetch(`https://api.telegram.org/bot${tokenToUse}/setWebhook`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          url: webhookUrl,
+          ...(webhookSecret ? { secret_token: webhookSecret } : {}),
+        }),
+      });
       const tgData: any = await tgRes.json();
 
       if (tgData && tgData.ok) {
@@ -1948,7 +2019,7 @@ ${recentChatContext}
   });
 
   // 3. Telegram Test Ping Endpoint
-  app.post('/api/telegram/test', async (req, res) => {
+  app.post('/api/telegram/test', requireAdminAuth, async (req, res) => {
     try {
       const { botToken, chatId } = req.body;
       const tokenToUse = botToken || process.env.TELEGRAM_BOT_TOKEN || currentTelegramConfig.botToken;
@@ -1990,7 +2061,7 @@ ${recentChatContext}
   });
 
   // Helper endpoint to auto-detect numeric Chat ID from recent bot updates
-  app.post('/api/telegram/detect-chat-id', async (req, res) => {
+  app.post('/api/telegram/detect-chat-id', requireAdminAuth, async (req, res) => {
     try {
       const { botToken } = req.body;
       const tokenToUse = botToken || process.env.TELEGRAM_BOT_TOKEN || currentTelegramConfig.botToken;
@@ -2035,23 +2106,29 @@ ${recentChatContext}
   });
 
   app.get('/api/telegram/config', requireAdminAuth, (req, res) => {
+    const configuredToken = process.env.TELEGRAM_BOT_TOKEN || currentTelegramConfig.botToken;
     return res.json({
       ...currentTelegramConfig,
-      botToken: process.env.TELEGRAM_BOT_TOKEN || currentTelegramConfig.botToken,
+      // Never send the bot credential back to a browser, even an admin one.
+      botToken: '',
+      botConfigured: Boolean(configuredToken),
       chatId: process.env.TELEGRAM_CHAT_ID || currentTelegramConfig.chatId,
     });
   });
   app.post('/api/telegram/config', requireAdminAuth, (req, res) => {
     currentTelegramConfig = { ...currentTelegramConfig, ...req.body };
-    return res.json({ success: true, config: currentTelegramConfig });
+    return res.json({
+      success: true,
+      config: { ...currentTelegramConfig, botToken: '', botConfigured: Boolean(currentTelegramConfig.botToken || process.env.TELEGRAM_BOT_TOKEN) },
+    });
   });
 
   // GET Orders from Firestore & memory
   app.get('/api/orders', requireAdminAuth, async (req, res) => {
     try {
-      const q = query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(100));
-      const snapshot = await getDocs(q);
-      const firestoreOrders: Order[] = snapshot.docs.map((d) => d.data() as Order);
+      const firestoreOrders = (await readFirestoreCollection<Order>('orders'))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 100);
 
       const orderMap = new Map<string, Order>();
       firestoreOrders.forEach((o) => orderMap.set(o.id, o));
@@ -2084,9 +2161,7 @@ ${recentChatContext}
         return res.status(401).json({ error: 'Sign in required' });
       }
 
-      const q = query(collection(db, 'orders'), limit(1000));
-      const snapshot = await getDocs(q);
-      const firestoreOrders: Order[] = snapshot.docs.map((d) => d.data() as Order);
+      const firestoreOrders = await readFirestoreCollection<Order>('orders');
 
       const orderMap = new Map<string, Order>();
       firestoreOrders.forEach((o) => orderMap.set(o.id, o));
@@ -2110,9 +2185,7 @@ ${recentChatContext}
     try {
       let allOrders: Order[] = [];
       try {
-        const q = query(collection(db, 'orders'), limit(1000));
-        const snapshot = await getDocs(q);
-        const firestoreOrders: Order[] = snapshot.docs.map((d) => d.data() as Order);
+        const firestoreOrders = await readFirestoreCollection<Order>('orders');
         const orderMap = new Map<string, Order>();
         firestoreOrders.forEach((o) => orderMap.set(o.id, o));
         ordersStore.forEach((o) => {
@@ -2211,9 +2284,7 @@ ${recentChatContext}
     try {
       let allOrders: Order[] = [];
       try {
-        const q = query(collection(db, 'orders'), limit(500));
-        const snapshot = await getDocs(q);
-        const firestoreOrders: Order[] = snapshot.docs.map((d) => d.data() as Order);
+        const firestoreOrders = await readFirestoreCollection<Order>('orders');
         const orderMap = new Map<string, Order>();
         firestoreOrders.forEach((o) => orderMap.set(o.id, o));
         ordersStore.forEach((o) => {
@@ -2299,9 +2370,8 @@ ${recentChatContext}
   // GET Page-view traffic summary per landing page (admin dashboard)
   app.get('/api/admin/pageviews-summary', requireAdminAuth, async (req, res) => {
     try {
-      const q = query(collection(db, 'pageviews'), limit(5000));
-      const snapshot = await getDocs(q);
-      const views = snapshot.docs.map((d) => d.data() as { storeSlug?: string; createdAt?: string });
+      const views = (await readFirestoreCollection<{ storeSlug?: string; createdAt?: string }>('pageviews'))
+        .slice(0, 5000);
 
       const byStore: Record<string, number> = {};
       const byDay: Record<string, number> = {};
@@ -2322,9 +2392,9 @@ ${recentChatContext}
   // GET Customer Help Requests from Firestore
   app.get('/api/help-requests', requireAdminAuth, async (req, res) => {
     try {
-      const q = query(collection(db, 'helpRequests'), orderBy('createdAt', 'desc'), limit(50));
-      const snapshot = await getDocs(q);
-      const requests = snapshot.docs.map((d) => d.data());
+      const requests = (await readFirestoreCollection<any>('helpRequests'))
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+        .slice(0, 50);
       return res.json(requests);
     } catch (err) {
       console.error('Error fetching help requests from Firestore:', err);
@@ -2339,9 +2409,7 @@ ${recentChatContext}
       let targetOrder = ordersStore.find((o) => o.id === id);
 
       if (!targetOrder) {
-        const q = query(collection(db, 'orders'), limit(100));
-        const snapshot = await getDocs(q);
-        const orders = snapshot.docs.map((d) => d.data() as Order);
+        const orders = await readFirestoreCollection<Order>('orders');
         targetOrder = orders.find((o) => o.id === id);
       }
 
@@ -2399,7 +2467,7 @@ ${recentChatContext}
   app.delete('/api/orders/:id', requireAdminAuth, async (req, res) => {
     try {
       const { id } = req.params;
-      await deleteDoc(doc(db, 'orders', id));
+      await deleteFirestoreDocument('orders', id);
       // Also drop it from the in-memory store so it doesn't reappear in the
       // merged list until the serverless instance recycles.
       const idx = ordersStore.findIndex((o) => o.id === id);
@@ -2422,9 +2490,7 @@ ${recentChatContext}
 
       let targetOrder = ordersStore.find((o) => o.id === id);
       if (!targetOrder) {
-        const q = query(collection(db, 'orders'), limit(500));
-        const snapshot = await getDocs(q);
-        const orders = snapshot.docs.map((d) => d.data() as Order);
+        const orders = await readFirestoreCollection<Order>('orders');
         targetOrder = orders.find((o) => o.id === id);
       }
 
@@ -2508,10 +2574,7 @@ ${recentChatContext}
   // GET Campaign send history (admin dashboard).
   app.get('/api/admin/campaigns', requireAdminAuth, async (req, res) => {
     try {
-      const q = query(collection(db, 'notifications'), limit(1000));
-      const snapshot = await getDocs(q);
-      const campaigns = snapshot.docs
-        .map((d) => d.data() as Notification)
+      const campaigns = (await readFirestoreCollection<Notification>('notifications'))
         .filter((n) => n.type === 'campaign')
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
       return res.json(campaigns);
@@ -2532,10 +2595,7 @@ ${recentChatContext}
         return res.status(401).json({ error: 'Sign in required' });
       }
 
-      const q = query(collection(db, 'notifications'), limit(1000));
-      const snapshot = await getDocs(q);
-      const mine = snapshot.docs
-        .map((d) => d.data() as Notification)
+      const mine = (await readFirestoreCollection<Notification>('notifications'))
         .filter((n) => n.audience === 'all' || n.targetEmail === email)
         .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
         .map((n) => ({
@@ -2566,10 +2626,7 @@ ${recentChatContext}
         return res.status(401).json({ error: 'Sign in required' });
       }
 
-      const q = query(collection(db, 'notifications'), limit(1000));
-      const snapshot = await getDocs(q);
-      const mine = snapshot.docs
-        .map((d) => d.data() as Notification)
+      const mine = (await readFirestoreCollection<Notification>('notifications'))
         .filter((n) => n.audience === 'all' || n.targetEmail === email);
 
       await Promise.all(
