@@ -15,6 +15,7 @@ import { PERFUMES_DATA as SIGNATURE_MEN } from '../pages/signature-men/data/perf
 import { PERFUMES_DATA as NIVEA_FACE } from '../pages/nivea-face-wash/data/lotionsData';
 import { PERFUMES_DATA as DOVE } from '../pages/dove-soap/data/lotionsData';
 import { PERFUMES_DATA as SIGNATURE_WOMEN } from '../pages/signature-women/data/perfumesData';
+import { PERFUMES_DATA as DESIGNER } from '../pages/designer/data/perfumesData';
 
 interface LocalRow {
   id: string;
@@ -84,6 +85,7 @@ export const LOCAL_CATALOGUE: CatalogueProduct[] = [
   ...mapRows('nivea-face-wash', NIVEA_FACE),
   ...mapRows('dove-soap', DOVE),
   ...mapRows('signature-women', SIGNATURE_WOMEN),
+  ...mapRows('designer', DESIGNER),
 ];
 
 const BY_ID = new Map(LOCAL_CATALOGUE.map((product) => [product.id, product]));

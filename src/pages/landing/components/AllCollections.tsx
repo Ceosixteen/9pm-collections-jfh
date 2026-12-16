@@ -23,6 +23,7 @@ const COLLECTIONS: CollectionCard[] = [
   { slug: 'signature-women', to: '/collections/signature-women', name: 'Signatures for Women', category: 'Fragrances', image: '/images/signature_women_placeholder.svg' },
   { slug: 'signature-men', to: '/collections/signature-men', name: 'Signatures for Men', category: 'Fragrances', image: '/images/signature_men_placeholder.svg' },
   { slug: 'calvin-klein', to: '/collections/calvin-klein', name: 'Calvin Klein', category: 'Fragrances', image: '/images/ck_one.jpg' },
+  { slug: 'designer', to: '/collections/designer', name: 'Designer Fragrances', category: 'Fragrances', image: '/images/dior_sauvage_edp.jpg' },
   { slug: 'cerave', to: '/collections/cerave', name: 'CeraVe Skincare', category: 'Skincare', image: '/images/cerave_foaming_cleanser.jpg' },
   { slug: 'medix', to: '/collections/medix', name: 'Medix 5.5 Body Care', category: 'Body Care', image: '/images/medix_placeholder.svg' },
   { slug: 'nivea-lotion', to: '/collections/nivea-lotion', name: 'Nivea Body Lotion', category: 'Body Care', image: '/images/nivea_lotion_aloe_hydration.png' },

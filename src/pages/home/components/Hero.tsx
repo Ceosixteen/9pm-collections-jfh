@@ -8,6 +8,7 @@ const SHORTCUTS = [
   { to: '/collections/9pm', label: 'The 9 Collection' },
   { to: '/collections/hawas', label: 'Rasasi Hawas' },
   { to: '/collections/khamrah', label: 'Khamrah' },
+  { to: '/collections/designer', label: 'Designer' },
   { to: '/collections/cerave', label: 'CeraVe' },
 ];
 

@@ -20,6 +20,7 @@ import { MarqueeBanner } from '../home/components/MarqueeBanner';
 import { CartItem, Currency, Order, PerfumeProduct } from '../head-shoulders/types';
 import { useCollectionProducts } from '../../lib/useCollectionProducts';
 import { trackPageview } from '../../lib/trackPageview';
+import { PERFUMES_DATA as DESIGNER_PRODUCTS } from '../designer/data/perfumesData';
 
 const NO_FALLBACK: readonly PerfumeProduct[] = [];
 
@@ -33,8 +34,11 @@ export default function App() {
 
   // Products are keyed by the config's document id, which is the value stored
   // on each product's `collectionSlug` — not the URL slug, which may differ.
-  const productSlug = config?.id ?? '';
-  const products = useCollectionProducts<PerfumeProduct>(productSlug, NO_FALLBACK);
+  const productSlug = config?.id || (slug === 'designer' ? 'designer' : '');
+  const fallback = slug === 'designer'
+    ? (DESIGNER_PRODUCTS as unknown as readonly PerfumeProduct[])
+    : NO_FALLBACK;
+  const products = useCollectionProducts<PerfumeProduct>(productSlug, fallback);
 
   const [currency, setCurrency] = useState<Currency>('USD');
   const [cartItems, setCartItems] = useState<CartItem[]>([]);

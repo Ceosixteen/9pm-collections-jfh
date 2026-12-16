@@ -23,6 +23,7 @@ const COLLECTION_COLORS: Record<string, string> = {
   'nivea-lotion': 'bg-[#003087] text-white',
   pantene: 'bg-[#1a1a2e] text-white',
   'calvin-klein': 'bg-[#18181B] text-white',
+  designer: 'bg-[#18181B] text-white',
 };
 
 const COLLECTION_LABELS: Record<string, string> = {
@@ -42,10 +43,11 @@ const COLLECTION_LABELS: Record<string, string> = {
   'nivea-lotion': 'Nivea Body Lotion',
   pantene: 'Pantene Pro-V',
   'calvin-klein': 'Calvin Klein',
+  designer: 'Designer Fragrances',
 };
 
 const FRAGRANCE_COLLECTIONS = new Set([
-  'nine-collection', 'hawas', 'badee-al-oud', 'khamrah', 'signature-men', 'signature-women', 'calvin-klein',
+  'nine-collection', 'hawas', 'badee-al-oud', 'khamrah', 'signature-men', 'signature-women', 'calvin-klein', 'designer',
 ]);
 const SKIN_BODY_COLLECTIONS = new Set(['cerave', 'medix', 'dove-soap', 'nivea-lotion', 'nivea-spray']);
 const GROOMING_COLLECTIONS = new Set(['nivea-face-wash', 'nivea-shower-gel']);

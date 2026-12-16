@@ -16,6 +16,7 @@ const COLLECTION_PATHS: Record<string, string> = {
   'nivea-face-wash': '/collections/nivea-face-wash',
   'dove-soap': '/collections/dove-beauty-bars',
   'signature-women': '/collections/signature-women',
+  designer: '/collections/designer',
 };
 
 const COLLECTION_BADGE_COLORS: Record<string, string> = {

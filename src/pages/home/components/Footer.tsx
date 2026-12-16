@@ -37,6 +37,7 @@ export const Footer: React.FC = () => {
               <Link to="/collections/nivea-lotion" className="hover:text-white transition-colors">Nivea Body Lotion Collection</Link>
               <Link to="/collections/pantene" className="hover:text-white transition-colors">Pantene Pro-V Shampoo Collection</Link>
               <Link to="/collections/calvin-klein" className="hover:text-white transition-colors">Calvin Klein Collection</Link>
+              <Link to="/collections/designer" className="hover:text-white transition-colors">Designer Fragrances</Link>
               <Link to="/blog" className="hover:text-white transition-colors">Perfume guides for Juba</Link>
             </div>
           </div>

@@ -135,6 +135,14 @@ const COLLECTIONS: CollectionCard[] = [
     badge: 'Fragrances',
   },
   {
+    slug: 'designer',
+    to: '/collections/designer',
+    name: 'Designer Fragrances',
+    subtitle: 'Dior, Chanel, Creed, Hugo Boss and Hersh Lahab',
+    image: '/images/dior_sauvage_edp.jpg',
+    badge: 'Fragrances',
+  },
+  {
     slug: 'pantene',
     to: '/collections/pantene',
     name: 'Pantene Pro-V Shampoo',

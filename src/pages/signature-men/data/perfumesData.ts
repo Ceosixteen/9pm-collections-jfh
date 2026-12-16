@@ -612,6 +612,31 @@ export const PERFUMES_DATA: PerfumeProduct[] = [
     bestTimeToWear: 'Evenings, dinners, and cooler weather.',
     fragranceFamily: 'Powdery Amber Woody'
   },
+  {
+    id: 'men-raed-luxe',
+    name: "Lattafa Ra'ed Luxe",
+    timeTag: 'DAY',
+    tagline: 'Pineapple, Watermelon, Lavender & Amber',
+    description: 'A fresh unisex Lattafa from 2019, stocked with the men\'s signatures. Pineapple, watermelon, juniper and pink pepper open it, lavender, sage and cinnamon sit in the heart, and amber, musk, sandalwood and vanilla close it. Fruity and easy in the heat.',
+    priceUSD: 40,
+    priceSSP: 320000,
+    originalPriceUSD: 40,
+    originalPriceSSP: 320000,
+    rating: 4.6,
+    reviewsCount: 0,
+    image: '/images/lattafa_raed_luxe.jpg',
+    stockCount: 8,
+    badge: '🆕 NEW',
+    projection: 'Moderate Sillage',
+    longevity: '6 - 8 Hours',
+    volume: '100ml',
+    concentration: 'Eau de Parfum (EDP), 100ml',
+    notesTop: ['Juniper', 'Watermelon', 'Pineapple', 'Jasmine', 'Pink Pepper'],
+    notesMiddle: ['Lavender', 'Sage', 'Cinnamon', 'Herbal Notes'],
+    notesBase: ['Amber', 'Musk', 'Sandalwood', 'Vanilla', 'Vetiver', 'Tonka Bean'],
+    bestTimeToWear: 'Daytime, warm weather, and casual wear.',
+    fragranceFamily: 'Fruity Aromatic'
+  },
 ];
 
 export const RECOMMENDED_BUNDLES: RecommendedBundle[] = [

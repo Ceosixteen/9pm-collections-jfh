@@ -25,6 +25,7 @@ const COLLECTION_ROUTES: Record<string, string> = {
   'nivea-lotion': '/collections/nivea-lotion',
   pantene: '/collections/pantene',
   'calvin-klein': '/collections/calvin-klein',
+  designer: '/collections/designer',
 };
 
 interface ApiProduct {

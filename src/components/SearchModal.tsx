@@ -27,6 +27,8 @@ const COLLECTION_PATHS: Record<string, string> = {
   'nivea-face-wash': '/collections/nivea-face-wash',
   'dove-soap': '/collections/dove-beauty-bars',
   'signature-women': '/collections/signature-women',
+  'calvin-klein': '/collections/calvin-klein',
+  designer: '/collections/designer',
 };
 
 const COLLECTION_LABELS: Record<string, string> = {
@@ -42,6 +44,8 @@ const COLLECTION_LABELS: Record<string, string> = {
   'nivea-face-wash': 'Nivea Men Face Wash',
   'dove-soap': 'Dove Beauty Bars',
   'signature-women': 'Signature Fragrances for Women',
+  'calvin-klein': 'Calvin Klein',
+  designer: 'Designer Fragrances',
 };
 
 interface SearchModalProps {

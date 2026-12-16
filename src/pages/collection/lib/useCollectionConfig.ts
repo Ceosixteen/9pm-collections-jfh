@@ -44,6 +44,26 @@ export interface CollectionConfig {
 
 export type ConfigStatus = 'loading' | 'found' | 'missing';
 
+// Collections that ship in the storefront even before a Firestore config exists.
+const LOCAL_COLLECTION_CONFIGS: Record<string, CollectionConfig> = {
+  designer: {
+    id: 'designer',
+    routeSlug: 'designer',
+    label: 'Designer Fragrances',
+    isActive: true,
+    heroCategory: 'DESIGNER FRAGRANCES',
+    heroTitleMain: 'Dior, Chanel, Creed',
+    heroTitleAccent: 'and the bottles beside them.',
+    heroDescription:
+      'Sauvage, J\'adore, Fahrenheit, Bleu de Chanel, Aventus, Hugo Man and Alezz Oud Hersh Lahab. Sealed imports, delivered free inside Juba.',
+    heroCtaLabel: 'Shop designer fragrances',
+    catalogTag: 'DESIGNER CATALOGUE',
+    catalogTitle: 'Designer fragrances in Juba',
+    catalogDescription:
+      'Original designer and house bottles. Prices are the selling price, with cash on delivery inside Juba.',
+  },
+};
+
 // Resolves a URL slug to its config. The admin stores an optional `routeSlug`
 // that can differ from the document id (for example `9pm` -> `nine-collection`),
 // so both are checked before giving up.
@@ -61,7 +81,13 @@ export function useCollectionConfig(slug: string | undefined): {
     }
 
     let cancelled = false;
-    setStatus('loading');
+    const local = LOCAL_COLLECTION_CONFIGS[slug];
+    if (local) {
+      setConfig(local);
+      setStatus('found');
+    } else {
+      setStatus('loading');
+    }
 
     fetch('/api/collections')
       .then((res) => (res.ok ? res.json() : []))
@@ -79,12 +105,21 @@ export function useCollectionConfig(slug: string | undefined): {
         if (match && match.isActive !== false) {
           setConfig(match);
           setStatus('found');
+        } else if (local) {
+          setConfig(local);
+          setStatus('found');
         } else {
           setStatus('missing');
         }
       })
       .catch(() => {
-        if (!cancelled) setStatus('missing');
+        if (cancelled) return;
+        if (local) {
+          setConfig(local);
+          setStatus('found');
+        } else {
+          setStatus('missing');
+        }
       });
 
     return () => {

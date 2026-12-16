@@ -7,11 +7,13 @@ import { optimizeProductImages } from './imageOptimization';
 // The hardcoded data is passed in as `fallback` and rendered immediately, so
 // the page never flashes empty and still works if the API is unreachable —
 // live data simply swaps in once it arrives.
-export function useCollectionProducts<T extends { image?: string }>(collectionSlug: string, fallback: readonly T[]): T[] {
+export function useCollectionProducts<T extends { id?: string; image?: string }>(collectionSlug: string, fallback: readonly T[]): T[] {
   const [products, setProducts] = useState<T[]>(() => optimizeProductImages(fallback));
 
   useEffect(() => {
     let cancelled = false;
+
+    if (!collectionSlug) return undefined;
 
     fetch(`/api/products?collection=${encodeURIComponent(collectionSlug)}`)
       .then((res) => (res.ok ? res.json() : null))
@@ -32,6 +34,12 @@ export function useCollectionProducts<T extends { image?: string }>(collectionSl
             }
             return item;
           });
+          const seen = new Set(
+            merged.map((item) => (item as { id?: string }).id).filter((id): id is string => Boolean(id)),
+          );
+          for (const item of fallback) {
+            if (item.id && !seen.has(item.id)) merged.push(item);
+          }
           setProducts(optimizeProductImages(merged));
         }
       })

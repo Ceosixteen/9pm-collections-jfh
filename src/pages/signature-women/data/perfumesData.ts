@@ -894,6 +894,32 @@ export const PERFUMES_DATA: PerfumeProduct[] = [
     bestTimeToWear: 'Evenings, dinners, and cooler weather.',
     notBestTimeToWear: 'Very hot afternoons.',
     fragranceFamily: 'Spiced White Floral'
+  },
+  {
+    id: 'sig-afeef',
+    name: 'Lattafa Afeef',
+    timeTag: 'DAY',
+    tagline: 'Peach, Orange Blossom, Tuberose & Praline',
+    description: 'A unisex floral from 2024, stocked with the women\'s signatures. Peach, pink pepper and bergamot open it, orange blossom, tuberose and jasmine fill the heart, and amber, praline and sandalwood close it.',
+    priceUSD: 45,
+    priceSSP: 360000,
+    originalPriceUSD: 45,
+    originalPriceSSP: 360000,
+    rating: 4.7,
+    reviewsCount: 0,
+    image: '/images/lattafa_afeef.jpg',
+    stockCount: 8,
+    badge: '🆕 NEW',
+    projection: 'Moderate-Strong Sillage',
+    longevity: '7 - 9 Hours',
+    volume: '100ml',
+    concentration: 'Eau de Parfum (EDP), 100ml',
+    notesTop: ['Peach', 'Pink Pepper', 'Bergamot'],
+    notesMiddle: ['Orange Blossom', 'Tuberose', 'Jasmine'],
+    notesBase: ['Amber', 'Praline', 'Sandalwood', 'Patchouli'],
+    bestTimeToWear: 'Daytime, evenings, and when you want a sweet white floral.',
+    notBestTimeToWear: 'Very hot midday if sweet florals feel heavy on you.',
+    fragranceFamily: 'Sweet White Floral'
   }
 ];
 

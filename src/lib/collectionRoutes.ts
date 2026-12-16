@@ -21,6 +21,7 @@ export const COLLECTION_ROUTES: Record<string, string> = {
   'nivea-lotion': '/collections/nivea-lotion',
   pantene: '/collections/pantene',
   'calvin-klein': '/collections/calvin-klein',
+  designer: '/collections/designer',
 };
 
 export const COLLECTION_LABELS: Record<string, string> = {
@@ -40,6 +41,7 @@ export const COLLECTION_LABELS: Record<string, string> = {
   'nivea-lotion': 'Nivea Body Lotion',
   pantene: 'Pantene Pro-V',
   'calvin-klein': 'Calvin Klein',
+  designer: 'Designer Fragrances',
 };
 
 export const COLLECTION_BADGE_COLORS: Record<string, string> = {
@@ -59,6 +61,7 @@ export const COLLECTION_BADGE_COLORS: Record<string, string> = {
   'nivea-lotion': 'bg-[#003087] text-white',
   pantene: 'bg-[#1a1a2e] text-white',
   'calvin-klein': 'bg-[#18181B] text-white',
+  designer: 'bg-[#18181B] text-white',
 };
 
 /** Route that sells this product, falling back to the homepage. */
