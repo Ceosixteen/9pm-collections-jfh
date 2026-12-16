@@ -3,6 +3,7 @@ import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { MarqueeBanner } from './components/MarqueeBanner';
 import { CollectionsGrid } from './components/CollectionsGrid';
+import { Guides } from './components/Guides';
 import { ProductShowcase } from './components/ProductShowcase';
 import { EmailCapture } from './components/EmailCapture';
 import { Footer } from './components/Footer';
@@ -20,6 +21,7 @@ export default function App() {
       <Hero />
       <MarqueeBanner />
       <ProductShowcase />
+      <Guides />
       <CollectionsGrid />
       <EmailCapture />
       <Footer />

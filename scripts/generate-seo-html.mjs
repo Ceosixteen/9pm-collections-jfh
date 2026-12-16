@@ -13,6 +13,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { GUIDES, guidePlainText } from '../src/content/guides.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const distDir = path.join(__dirname, '..', 'dist');
@@ -37,6 +38,7 @@ const PAGES = [
     description:
       'Shop 100% authentic Afnan 9PM, Rasasi Hawas fragrances and CeraVe skincare in Juba, South Sudan. Free express delivery, pay on delivery, and an AI shopping assistant to help you choose.',
     image: '/images/juba_fashion_hub_logo.jpg',
+    geo: true,
     jsonLd: {
       '@context': 'https://schema.org',
       '@type': 'OnlineStore',
@@ -191,6 +193,68 @@ const PAGES = [
       isPartOf: { '@type': 'WebSite', name: 'Juba Fashion Hub', url: SITE_URL },
     },
   })),
+  {
+    route: '/blog',
+    outFile: 'blog/index.html',
+    title: 'Guides to authentic perfume in Juba and East Africa | Juba Fashion Hub',
+    description:
+      'Practical guides from a Juba perfume shop: how to buy a real bottle in South Sudan, what original means across East Africa, and which scents hold up in the heat.',
+    image: '/images/juba_fashion_hub_logo.jpg',
+    geo: true,
+    jsonLd: {
+      '@context': 'https://schema.org',
+      '@type': 'Blog',
+      name: 'Juba Fashion Hub perfume guides',
+      description: 'Buying guides for authentic perfume in Juba, South Sudan, written for shoppers across East Africa.',
+      url: `${SITE_URL}/blog`,
+      publisher: { '@type': 'Organization', name: 'Juba Fashion Hub', url: SITE_URL },
+      blogPost: GUIDES.map((guide) => ({
+        '@type': 'BlogPosting',
+        headline: guide.title,
+        url: `${SITE_URL}/blog/${guide.slug}`,
+        datePublished: guide.date,
+      })),
+    },
+  },
+  ...GUIDES.map((guide) => ({
+    route: `/blog/${guide.slug}`,
+    outFile: `blog/${guide.slug}/index.html`,
+    title: `${guide.title} | Juba Fashion Hub`,
+    description: guide.description,
+    image: '/images/juba_fashion_hub_logo.jpg',
+    ogType: 'article',
+    published: guide.date,
+    geo: true,
+    jsonLd: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: guide.title,
+        description: guide.description,
+        datePublished: guide.date,
+        dateModified: guide.date,
+        inLanguage: 'en',
+        articleBody: guidePlainText(guide),
+        author: { '@type': 'Organization', name: 'Juba Fashion Hub', url: SITE_URL },
+        publisher: {
+          '@type': 'Organization',
+          name: 'Juba Fashion Hub',
+          logo: { '@type': 'ImageObject', url: `${SITE_URL}/images/juba_fashion_hub_logo.jpg` },
+        },
+        mainEntityOfPage: `${SITE_URL}/blog/${guide.slug}`,
+        contentLocation: { '@type': 'Place', name: guide.place },
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: guide.faqs.map((faq) => ({
+          '@type': 'Question',
+          name: faq.q,
+          acceptedAnswer: { '@type': 'Answer', text: faq.a },
+        })),
+      },
+    ],
+  })),
 ];
 
 function escapeHtml(str) {
@@ -206,6 +270,20 @@ function buildHead(page, assetTags) {
   const canonicalUrl = `${SITE_URL}${page.route}`;
   const title = escapeHtml(page.title);
   const description = escapeHtml(page.description);
+  const ogType = page.ogType || 'website';
+  const blocks = (Array.isArray(page.jsonLd) ? page.jsonLd : page.jsonLd ? [page.jsonLd] : [])
+    .filter(Boolean)
+    .map((ld) => `<script type="application/ld+json">${JSON.stringify(ld)}</script>`)
+    .join('\n    ');
+  const geo = page.geo
+    ? `<meta name="geo.region" content="SS" />
+    <meta name="geo.placename" content="Juba, South Sudan" />
+    <meta name="geo.position" content="4.8594;31.5713" />
+    <meta name="ICBM" content="4.8594, 31.5713" />`
+    : '';
+  const published = page.published
+    ? `<meta property="article:published_time" content="${page.published}" />`
+    : '';
 
   return `<meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -216,7 +294,9 @@ function buildHead(page, assetTags) {
     <link rel="canonical" href="${canonicalUrl}" />
 
     <!-- Open Graph -->
-    <meta property="og:type" content="website" />
+    <meta property="og:type" content="${ogType}" />
+    ${geo}
+    ${published}
     <meta property="og:site_name" content="Juba Fashion Hub" />
     <meta property="og:title" content="${title}" />
     <meta property="og:description" content="${description}" />
@@ -235,7 +315,7 @@ function buildHead(page, assetTags) {
     <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
 
-    <script type="application/ld+json">${JSON.stringify(page.jsonLd)}</script>
+    ${blocks}
     ${assetTags}`;
 }
 

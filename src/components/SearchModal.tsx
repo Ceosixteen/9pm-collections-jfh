@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, X, ShoppingBag, TrendingUp, Loader2 } from 'lucide-react';
+import { fetchCatalogue } from '../lib/productsCache';
 
 interface SearchProduct {
   id: string;
@@ -63,9 +64,8 @@ export const SearchModal: React.FC<SearchModalProps> = ({ onClose }) => {
 
   useEffect(() => {
     inputRef.current?.focus();
-    fetch('/api/products')
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data) => setProducts(Array.isArray(data) ? data : []))
+    fetchCatalogue()
+      .then((data) => setProducts(data as SearchProduct[]))
       .catch(() => {})
       .finally(() => setIsLoading(false));
   }, []);

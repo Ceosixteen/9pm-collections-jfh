@@ -2,3 +2,6 @@ User-agent: *
 Allow: /
 
 Sitemap: https://jubafashionhub.link/sitemap.xml
+
+# Plain-language description of the shop for answer engines
+# https://jubafashionhub.link/llms.txt

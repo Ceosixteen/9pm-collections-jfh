@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Header } from './components/Header';
 import { Hero } from './components/Hero';
 import { MarqueeBanner } from './components/MarqueeBanner';
 import { ProductsGrid } from './components/ProductsGrid';
 import { BundlesSection } from './components/BundlesSection';
-import { ProductDetailModal } from './components/ProductDetailModal';
 import { FragranceQuizModal } from './components/FragranceQuizModal';
 import { DeliverySteps } from './components/DeliverySteps';
 import { ReviewsSection } from './components/ReviewsSection';
@@ -31,7 +31,7 @@ export default function App() {
   // Modals & Drawers
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isQuizOpen, setIsQuizOpen] = useState(false);
-  const [selectedPerfume, setSelectedPerfume] = useState<PerfumeProduct | null>(null);
+  const navigate = useNavigate();
 
   // Success Order Confirmation
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
@@ -181,7 +181,7 @@ export default function App() {
         onExploreProducts={() => scrollToSection('collection')}
         onOpenQuiz={() => setIsQuizOpen(true)}
         perfumes={perfumes}
-        onSelectPerfume={(p) => setSelectedPerfume(p)}
+        onSelectPerfume={(p) => navigate(`/product/${encodeURIComponent(p.id)}`)}
       />
 
       {/* Running Marquee Banner */}
@@ -192,7 +192,7 @@ export default function App() {
         perfumes={perfumes}
         currency={currency}
         onAddToCart={handleAddToCart}
-        onSelectPerfume={(p) => setSelectedPerfume(p)}
+        onSelectPerfume={(p) => navigate(`/product/${encodeURIComponent(p.id)}`)}
       />
 
       {/* Pre-Packaged Bundles Section */}
@@ -229,14 +229,6 @@ export default function App() {
 
       {/* Recent Orders Social Proof Notification */}
       <RecentOrdersToast />
-
-      {/* Fragrance Detail Modal */}
-      <ProductDetailModal
-        perfume={selectedPerfume}
-        currency={currency}
-        onClose={() => setSelectedPerfume(null)}
-        onAddToCart={handleAddToCart}
-      />
 
       {/* Interactive Scent Finder Quiz Modal */}
       {isQuizOpen && (

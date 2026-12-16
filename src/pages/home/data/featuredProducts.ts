@@ -6,6 +6,8 @@ export interface HomeProduct {
   notes: string; // key notes / ingredients shown in the modal
   priceUSD: number;
   originalPriceUSD: number;
+  /** Stored SSP price from the catalogue; absent on the hardcoded fallbacks. */
+  priceSSP?: number;
   image: string;
   badge: string;
   collectionSlug: string;

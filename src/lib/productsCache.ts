@@ -41,6 +41,8 @@ export interface CatalogueProduct {
   bestTimeToWear?: string;
 }
 
+import { withLocalPhotos } from './localCatalogue';
+
 let inFlight: Promise<CatalogueProduct[]> | null = null;
 let resolved: CatalogueProduct[] | null = null;
 
@@ -56,7 +58,7 @@ export function fetchCatalogue(): Promise<CatalogueProduct[]> {
   inFlight = fetch('/api/products')
     .then((res) => (res.ok ? res.json() : []))
     .then((data) => {
-      const products: CatalogueProduct[] = Array.isArray(data) ? data : [];
+      const products = withLocalPhotos(Array.isArray(data) ? data : []);
       resolved = products;
       return products;
     })

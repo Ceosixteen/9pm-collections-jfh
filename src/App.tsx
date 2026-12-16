@@ -17,6 +17,8 @@ import AccountApp from './pages/account/App';
 import LandingApp from './pages/landing/App';
 import CollectionApp from './pages/collection/App';
 import ProductApp from './pages/product/App';
+import BlogIndex from './pages/blog/App';
+import BlogPost from './pages/blog/Post';
 import { ImageRecovery } from './components/ImageRecovery';
 import { MetaPixel } from './components/MetaPixel';
 
@@ -61,6 +63,8 @@ export default function App() {
         <Route path="/collections/dove-beauty-bars" element={<DoveSoapApp />} />
         <Route path="/collections/signature-women" element={<SignatureWomenApp />} />
         <Route path="/account" element={<AccountApp />} />
+        <Route path="/blog" element={<BlogIndex />} />
+        <Route path="/blog/:slug" element={<BlogPost />} />
 
         {/* Dedicated page per product: full details plus recommendations,
             replacing the per-collection detail modal for deep links and SEO. */}

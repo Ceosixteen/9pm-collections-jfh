@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Sparkles, CheckCircle2, Loader2, ArrowLeft } from 'lucide-react';
 
 import { CollectionHero } from './components/CollectionHero';
@@ -11,7 +11,6 @@ import { useCollectionConfig } from './lib/useCollectionConfig';
 // prop-driven on the hand-built storefronts, so the generic page reuses them
 // rather than growing a second copy of the checkout flow.
 import { CartDrawer } from '../head-shoulders/components/CartDrawer';
-import { ProductDetailModal } from '../head-shoulders/components/ProductDetailModal';
 import { StickyBuyBar } from '../head-shoulders/components/StickyBuyBar';
 import { RecentOrdersToast } from '../home/components/RecentOrdersToast';
 import { Header } from '../home/components/Header';
@@ -40,7 +39,7 @@ export default function App() {
   const [currency, setCurrency] = useState<Currency>('USD');
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<PerfumeProduct | null>(null);
+  const navigate = useNavigate();
   const [placedOrder, setPlacedOrder] = useState<Order | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -167,7 +166,7 @@ export default function App() {
         config={config}
         currency={currency}
         onAddToCart={handleAddToCart}
-        onSelectProduct={setSelectedProduct}
+        onSelectProduct={(product) => navigate(`/product/${encodeURIComponent(product.id)}`)}
       />
 
       <CollectionDeliverySteps config={config} />
@@ -186,13 +185,6 @@ export default function App() {
       />
 
       <RecentOrdersToast />
-
-      <ProductDetailModal
-        perfume={selectedProduct}
-        currency={currency}
-        onClose={() => setSelectedProduct(null)}
-        onAddToCart={handleAddToCart}
-      />
 
       <CartDrawer
         isOpen={isCartOpen}

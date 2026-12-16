@@ -8,8 +8,11 @@ import { Header } from '../home/components/Header';
 import { Footer } from '../home/components/Footer';
 import { RecentOrdersToast } from '../home/components/RecentOrdersToast';
 import { ProductRecommendations } from './components/ProductRecommendations';
+import { FragranceCommunity } from './components/FragranceCommunity';
 import { OfferPanel } from './components/OfferPanel';
 import { fetchCatalogue, CatalogueProduct } from '../../lib/productsCache';
+import { LOCAL_CATALOGUE, localProductById } from '../../lib/localCatalogue';
+import { resolveFragranceInfo } from '../../lib/fragranceInfo';
 import {
   COLLECTION_LABELS, COLLECTION_BADGE_COLORS, collectionRoute, addToCartRoute,
 } from '../../lib/collectionRoutes';
@@ -60,10 +63,17 @@ export default function App() {
     fetchCatalogue().then(setCatalogue);
   }, []);
 
-  const product = useMemo(
-    () => catalogue?.find((p) => p.id === productId) ?? null,
-    [catalogue, productId],
-  );
+  const localProduct = useMemo(() => localProductById(productId), [productId]);
+
+  // Live catalogue prices win. The static copy is what we show while that
+  // request is in flight, and for any bottle that exists only in the
+  // hand-built collection data.
+  const product = useMemo(() => {
+    const live = catalogue?.find((p) => p.id === productId);
+    return live ?? localProduct;
+  }, [catalogue, productId, localProduct]);
+
+  const recommendationCatalogue = catalogue && catalogue.length > 0 ? catalogue : LOCAL_CATALOGUE;
 
   // Report the product view to Meta once it resolves. Keyed on the id rather
   // than the object so moving between products re-reports, but a re-render of
@@ -85,7 +95,7 @@ export default function App() {
     window.scrollTo({ top: 0 });
   }, [productId]);
 
-  if (catalogue === null) {
+  if (!product && catalogue === null) {
     return (
       <div className="min-h-screen bg-[#FAF8FC] font-sans">
         <Header />
@@ -258,7 +268,7 @@ export default function App() {
               </div>
             )}
 
-            {(product.notesTop?.length || product.notesMiddle?.length || product.notesBase?.length) ? (
+            {!(resolveFragranceInfo(product)?.notesTop?.length) && (product.notesTop?.length || product.notesMiddle?.length || product.notesBase?.length) ? (
               <div className="space-y-3 mb-5">
                 <h2 className="text-xs font-black uppercase tracking-wider text-slate-400">
                   Fragrance notes
@@ -286,7 +296,9 @@ export default function App() {
         </div>
       </div>
 
-      <ProductRecommendations catalogue={catalogue} current={product} />
+      <FragranceCommunity product={product} />
+
+      <ProductRecommendations catalogue={recommendationCatalogue} current={product} />
 
       <Footer />
       <RecentOrdersToast />

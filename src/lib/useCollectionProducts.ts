@@ -16,7 +16,22 @@ export function useCollectionProducts<T>(collectionSlug: string, fallback: reado
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!cancelled && Array.isArray(data) && data.length > 0) {
-          setProducts(data as T[]);
+          const localImages = new Map<string, string>();
+          for (const item of fallback) {
+            const row = item as { id?: string; image?: string };
+            if (row.id && row.image && !row.image.includes('placeholder')) {
+              localImages.set(row.id, row.image);
+            }
+          }
+          const merged = (data as T[]).map((item) => {
+            const row = item as T & { id?: string; image?: string };
+            const localImage = row.id ? localImages.get(row.id) : undefined;
+            if (localImage && (!row.image || row.image.includes('placeholder'))) {
+              return { ...row, image: localImage };
+            }
+            return item;
+          });
+          setProducts(merged);
         }
       })
       .catch(() => {

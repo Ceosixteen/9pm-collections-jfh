@@ -98,6 +98,35 @@ export const PERFUMES_DATA: PerfumeProduct[] = [
     bestTimeToWear: 'Late nights, cool weather, formal evening galas, and smoke-friendly social environments.',
     notBestTimeToWear: 'Bright spring or summer days, as the deep, smoky-resinous profile is engineered specifically for dark, cool atmospheres.',
     fragranceFamily: 'Smoky Oriental Gourmand'
+  },
+  {
+    id: 'khamrah-waha',
+    name: 'Lattafa Khamrah Waha',
+    timeTag: 'DAY',
+    tagline: 'Yuzu, Cucumber, Sea Salt & Vanilla',
+    description: 'The fresh Khamrah. Bergamot, yuzu and ginger open it, cucumber, sage and sea salt keep the heart cool, and vanilla with tonka still sit underneath. An oasis version of Khamrah, built for heat rather than winter nights.',
+    priceUSD: 45,
+    priceSSP: 360000,
+    originalPriceUSD: 45,
+    originalPriceSSP: 360000,
+    rating: 4.8,
+    reviewsCount: 0,
+    image: '/images/lattafa_khamrah_waha.jpg',
+    stockCount: 8,
+    badge: '🆕 NEW — OASIS EDITION',
+    projection: 'Fresh & Airy Sillage',
+    longevity: '7 - 9 Hours',
+    volume: '100ml',
+    concentration: 'Eau de Parfum (EDP), 100ml',
+    notesTop: ['Bergamot', 'Yuzu', 'Juniper', 'Ginger'],
+    notesTopDesc: 'A bright citrus opening with a snap of ginger',
+    notesMiddle: ['Cucumber', 'Sea Salt', 'Sage', 'Iris'],
+    notesMiddleDesc: 'A cool, green, salty heart',
+    notesBase: ['Vanilla', 'Tonka Bean', 'Musk', 'Akigalawood'],
+    notesBaseDesc: 'A soft vanilla-woody trail under the freshness',
+    bestTimeToWear: 'Hot afternoons, daytime outings, and humid weather when the original Khamrah would feel too heavy.',
+    notBestTimeToWear: 'Cold winter nights, where the original Khamrah or Dukhan carry more warmth.',
+    fragranceFamily: 'Fresh Aquatic Vanilla'
   }
 ];
 

@@ -18,6 +18,7 @@ export const Header: React.FC = () => {
     { to: '/collections/khamrah', label: 'Lattafa Khamrah' },
     { to: '/collections/signature-women', label: 'Women’s Signatures' },
     { to: '/collections/signature-men', label: 'Men’s Signatures' },
+    { to: '/blog', label: 'Guides' },
   ];
 
   return (

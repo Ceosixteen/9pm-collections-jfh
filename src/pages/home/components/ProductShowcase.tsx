@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { HomeProduct, BEST_SELLERS, NEW_ARRIVALS } from '../data/featuredProducts';
 import { fetchCatalogue } from '../../../lib/productsCache';
+import { sspPriceOf, formatSspCompact } from '../../../lib/prices';
 
 const COLLECTION_COLORS: Record<string, string> = {
   'nine-collection': 'bg-[#18181B] text-white',
@@ -56,6 +57,7 @@ interface ApiProduct {
   description?: string;
   priceUSD: number;
   originalPriceUSD?: number;
+  priceSSP?: number;
   image?: string;
   badge?: string;
   collectionSlug: string;
@@ -84,6 +86,7 @@ function toHomeProduct(product: ApiProduct): HomeProduct {
     notes: notes.length ? notes.join(' · ') : 'Authentic imported product · Carefully selected by Juba Fashion Hub',
     priceUSD: Number(product.priceUSD || 0),
     originalPriceUSD: Number(product.originalPriceUSD || product.priceUSD || 0),
+    priceSSP: product.priceSSP,
     image: product.image || '/images/juba_fashion_hub_logo.jpg',
     badge: product.badge || (product.isBestSeller ? '🔥 Best Seller' : '✨ Available Now'),
     collectionSlug: product.collectionSlug,
@@ -130,9 +133,14 @@ function ProductCard({
           <h3 className="text-xs font-black text-slate-900 leading-tight line-clamp-2">{product.name}</h3>
           <p className="text-[10px] text-slate-500 leading-relaxed line-clamp-1">{product.tagline}</p>
 
-          <div className="flex items-baseline gap-1.5">
+          <div className="flex items-baseline gap-1.5 flex-wrap">
             <span className="text-sm font-black text-[#B24BF3]">${product.priceUSD}</span>
-            <span className="text-[10px] text-slate-400 line-through">${product.originalPriceUSD}</span>
+            <span className="text-[11px] font-bold text-slate-700">
+              SSP {formatSspCompact(sspPriceOf(product))}
+            </span>
+            {product.originalPriceUSD > product.priceUSD && (
+              <span className="text-[10px] text-slate-400 line-through">${product.originalPriceUSD}</span>
+            )}
           </div>
 
           {/* Tap hint */}

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { CatalogueProduct } from '../../../lib/productsCache';
 import { COLLECTION_LABELS, collectionRoute } from '../../../lib/collectionRoutes';
+import { sspPriceOf, formatSspCompact } from '../../../lib/prices';
 
 interface ProductRecommendationsProps {
   catalogue: CatalogueProduct[];
@@ -59,8 +60,11 @@ const Row: React.FC<{
                     <h3 className="text-[11px] font-black text-slate-900 leading-tight line-clamp-2 mb-1.5">
                       {p.name}
                     </h3>
-                    <div className="mt-auto flex items-baseline gap-1.5">
+                    <div className="mt-auto flex items-baseline gap-1.5 flex-wrap">
                       <span className="text-sm font-black text-[#B24BF3]">${p.priceUSD}</span>
+                      <span className="text-[11px] font-bold text-slate-700">
+                        SSP {formatSspCompact(sspPriceOf(p))}
+                      </span>
                       {hasDiscount && (
                         <span className="text-[10px] text-slate-400 line-through">${p.originalPriceUSD}</span>
                       )}

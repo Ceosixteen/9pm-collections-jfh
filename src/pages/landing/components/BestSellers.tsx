@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Star, ArrowRight } from 'lucide-react';
 import { fetchCatalogue } from '../../../lib/productsCache';
+import { sspPriceOf, formatSspCompact } from '../../../lib/prices';
 
 // Maps a product's collection back to the storefront route it lives on, so a
 // card on this page can deep-link straight into the page that can actually
@@ -32,6 +33,7 @@ interface ApiProduct {
   tagline?: string;
   priceUSD: number;
   originalPriceUSD?: number;
+  priceSSP?: number;
   image?: string;
   badge?: string;
   collectionSlug: string;
@@ -76,13 +78,12 @@ export const BestSellers: React.FC = () => {
         <div className="overflow-x-auto no-scrollbar">
           <div className="flex gap-3 sm:gap-4 px-4 sm:px-6 pb-2">
             {products.map((p) => {
-              const route = COLLECTION_ROUTES[p.collectionSlug];
               const hasDiscount = Boolean(p.originalPriceUSD && p.originalPriceUSD > p.priceUSD);
 
               return (
                 <Link
                   key={`${p.collectionSlug}-${p.id}`}
-                  to={`${route}?addProduct=${encodeURIComponent(p.id)}`}
+                  to={`/product/${encodeURIComponent(p.id)}`}
                   className="shrink-0 w-40 sm:w-52 group"
                 >
                   <div className="h-full rounded-2xl bg-white border border-slate-100 shadow-sm hover:shadow-md hover:border-[#B24BF3]/30 active:scale-[0.98] transition-all overflow-hidden flex flex-col">
@@ -118,8 +119,11 @@ export const BestSellers: React.FC = () => {
                             <span className="text-[10px] font-bold text-slate-600">{p.rating.toFixed(1)}</span>
                           </div>
                         )}
-                        <div className="flex items-baseline gap-1.5">
+                        <div className="flex items-baseline gap-1.5 flex-wrap">
                           <span className="text-sm font-black text-[#B24BF3]">${p.priceUSD}</span>
+                          <span className="text-[11px] font-bold text-slate-700">
+                            SSP {formatSspCompact(sspPriceOf(p))}
+                          </span>
                           {hasDiscount && (
                             <span className="text-[10px] text-slate-400 line-through">
                               ${p.originalPriceUSD}
