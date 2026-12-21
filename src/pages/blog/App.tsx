@@ -17,31 +17,28 @@ export default function BlogIndex() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#FAF8FC] font-sans text-slate-800">
+    <div className="store">
       <Header />
-      <main className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
-        <p className="text-[11px] font-black uppercase tracking-[0.22em] text-[#B24BF3]">
-          Juba · South Sudan · East Africa
-        </p>
-        <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-tight text-slate-900 leading-[1.05]">
-          Guides to buying real perfume
-        </h1>
-        <p className="mt-4 text-sm sm:text-base leading-relaxed text-slate-600">
-          Written from the Juba Fashion Hub warehouse. Delivery is free inside Juba and you pay when the rider arrives. These pages do not claim we ship to the rest of East Africa.
-        </p>
-
-        <div className="mt-8 space-y-4">
-          {GUIDES.map((guide) => (
-            <Link
-              key={guide.slug}
-              to={`/blog/${guide.slug}`}
-              className="block rounded-2xl border border-purple-100 bg-white p-5 shadow-sm transition-colors hover:border-[#B24BF3]"
-            >
-              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {guide.place} · {guide.date}
-              </p>
-              <h2 className="mt-1 text-lg font-black text-slate-900">{guide.title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600">{guide.description}</p>
+      <main className="shop-wrap">
+        <div className="crumb">
+          <Link to="/">Home</Link> / Buying guides
+        </div>
+        <h1>The Juba Journal</h1>
+        <div className="stories">
+          {GUIDES.map((guide, i) => (
+            <Link to={'/blog/' + guide.slug} key={guide.slug}>
+              <img
+                alt=""
+                src={'/images/' + ['9pm_pour_femme.jpg', 'lattafa_afeef.jpg', '9am_dive.jpg'][i % 3]}
+              />
+              <div>
+                <span className="eyebrow">
+                  {guide.place} · {guide.date}
+                </span>
+                <h2>{guide.title}</h2>
+                <p>{guide.description}</p>
+                <b>Read the guide →</b>
+              </div>
             </Link>
           ))}
         </div>
