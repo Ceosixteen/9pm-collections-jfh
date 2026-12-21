@@ -22,6 +22,11 @@ import BlogPost from './pages/blog/Post';
 import { ImageRecovery } from './components/ImageRecovery';
 import { MetaPixel } from './components/MetaPixel';
 
+import { BagProvider } from './shop/Bag';
+import { Category } from './shop/Catalogue';
+import { Checkout } from './shop/Checkout';
+import './shop/shop.css';
+
 export default function App() {
   // The admin back office is served from its own subdomain
   // (admin.jubafashionhub.link) rather than a path, so it's routed by
@@ -48,37 +53,41 @@ export default function App() {
       <ImageRecovery />
       {/* Storefront only — deliberately after the admin early-return above. */}
       <MetaPixel />
-      <Routes>
-        <Route path="/" element={<HomeApp />} />
-        <Route path="/collections/9pm" element={<NineCollectionApp />} />
-        <Route path="/collections/hawas" element={<HawasApp />} />
-        <Route path="/collections/cerave" element={<CeraveApp />} />
-        <Route path="/collections/badee-al-oud" element={<BadeeAlOudApp />} />
-        <Route path="/collections/medix" element={<MedixApp />} />
-        <Route path="/collections/head-shoulders" element={<HeadShouldersApp />} />
-        <Route path="/collections/nivea-shower-gel" element={<NiveaShowerGelApp />} />
-        <Route path="/collections/khamrah" element={<KhamrahApp />} />
-        <Route path="/collections/signature-men" element={<SignatureMenApp />} />
-        <Route path="/collections/nivea-face-wash" element={<NiveaFaceWashApp />} />
-        <Route path="/collections/dove-beauty-bars" element={<DoveSoapApp />} />
-        <Route path="/collections/signature-women" element={<SignatureWomenApp />} />
-        <Route path="/account" element={<AccountApp />} />
-        <Route path="/blog" element={<BlogIndex />} />
-        <Route path="/blog/:slug" element={<BlogPost />} />
+      <BagProvider>
+        <Routes>
+          <Route path="/category/:slug" element={<Category />} />
+          <Route path="/checkout" element={<Checkout />} />
+          <Route path="/" element={<HomeApp />} />
+          <Route path="/collections/9pm" element={<NineCollectionApp />} />
+          <Route path="/collections/hawas" element={<HawasApp />} />
+          <Route path="/collections/cerave" element={<CeraveApp />} />
+          <Route path="/collections/badee-al-oud" element={<BadeeAlOudApp />} />
+          <Route path="/collections/medix" element={<MedixApp />} />
+          <Route path="/collections/head-shoulders" element={<HeadShouldersApp />} />
+          <Route path="/collections/nivea-shower-gel" element={<NiveaShowerGelApp />} />
+          <Route path="/collections/khamrah" element={<KhamrahApp />} />
+          <Route path="/collections/signature-men" element={<SignatureMenApp />} />
+          <Route path="/collections/nivea-face-wash" element={<NiveaFaceWashApp />} />
+          <Route path="/collections/dove-beauty-bars" element={<DoveSoapApp />} />
+          <Route path="/collections/signature-women" element={<SignatureWomenApp />} />
+          <Route path="/account" element={<AccountApp />} />
+          <Route path="/blog" element={<BlogIndex />} />
+          <Route path="/blog/:slug" element={<BlogPost />} />
 
-        {/* Dedicated page per product: full details plus recommendations,
+          {/* Dedicated page per product: full details plus recommendations,
             replacing the per-collection detail modal for deep links and SEO. */}
-        <Route path="/product/:productId" element={<ProductApp />} />
+          <Route path="/product/:productId" element={<ProductApp />} />
 
-        {/* Paid-traffic entry point for ad campaigns. */}
-        <Route path="/start" element={<LandingApp />} />
+          {/* Paid-traffic entry point for ad campaigns. */}
+          <Route path="/start" element={<LandingApp />} />
 
-        {/* Collections added from the admin back office have no hand-built
+          {/* Collections added from the admin back office have no hand-built
             page of their own, so they fall through to the generic storefront,
             which renders entirely from their Firestore config. Declared last
             so every route above keeps its bespoke page. */}
-        <Route path="/collections/:slug" element={<CollectionApp />} />
-      </Routes>
+          <Route path="/collections/:slug" element={<CollectionApp />} />
+        </Routes>
+      </BagProvider>
     </>
   );
 }

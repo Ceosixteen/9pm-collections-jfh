@@ -21,7 +21,7 @@ export default function BlogPost() {
 
   if (!guide) {
     return (
-      <div className="min-h-screen bg-[#FAF8FC] font-sans text-slate-800">
+      <div className="store journal-post min-h-screen font-sans text-slate-800">
         <Header />
         <main className="max-w-xl mx-auto px-4 py-20 text-center">
           <h1 className="text-2xl font-black text-slate-900">Guide not found</h1>
@@ -35,13 +35,17 @@ export default function BlogPost() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF8FC] font-sans text-slate-800">
+    <div className="store journal-post min-h-screen font-sans text-slate-800">
       <Header />
       <article className="max-w-3xl mx-auto px-4 sm:px-6 py-10 sm:py-14">
         <nav className="text-[11px] text-slate-500">
-          <Link to="/" className="hover:text-[#B24BF3]">Home</Link>
+          <Link to="/" className="hover:text-[#B24BF3]">
+            Home
+          </Link>
           <span className="mx-1.5">/</span>
-          <Link to="/blog" className="hover:text-[#B24BF3]">Guides</Link>
+          <Link to="/blog" className="hover:text-[#B24BF3]">
+            Guides
+          </Link>
         </nav>
         <p className="mt-4 text-[11px] font-black uppercase tracking-[0.22em] text-[#B24BF3]">
           {guide.place}
@@ -49,16 +53,17 @@ export default function BlogPost() {
         <h1 className="mt-3 text-3xl sm:text-5xl font-black tracking-tight text-slate-900 leading-[1.05]">
           {guide.title}
         </h1>
-        <p className="mt-3 text-xs font-semibold text-slate-400">
-          Juba Fashion Hub · {guide.date}
-        </p>
+        <p className="mt-3 text-xs font-semibold text-slate-400">Juba Fashion Hub · {guide.date}</p>
         <p className="mt-5 text-base leading-relaxed text-slate-700">{guide.description}</p>
 
         {guide.sections.map((section) => (
           <section key={section.heading} className="mt-8">
             <h2 className="text-xl font-black text-slate-900">{section.heading}</h2>
             {section.paragraphs.map((paragraph) => (
-              <p key={paragraph.slice(0, 48)} className="mt-3 text-sm sm:text-base leading-relaxed text-slate-700">
+              <p
+                key={paragraph.slice(0, 48)}
+                className="mt-3 text-sm sm:text-base leading-relaxed text-slate-700"
+              >
                 {paragraph}
               </p>
             ))}
