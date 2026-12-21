@@ -1,6 +1,6 @@
-import { useEffect, useState, ReactNode } from 'react';
+import { useEffect, useRef, useState, ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowRight, Heart, Plus, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Eye, X, Heart, Plus, SlidersHorizontal } from 'lucide-react';
 import { CatalogueProduct } from '../lib/productsCache';
 import { COLLECTION_LABELS } from '../lib/collectionRoutes';
 import { trackPageview } from '../lib/trackPageview';
@@ -25,6 +25,7 @@ export function Favorite({ id }: { id: string }) {
 }
 export function Grid({ products, children }: { products: CatalogueProduct[]; children?: ReactNode }) {
   const { add } = useBag();
+  const [quick, setQuick] = useState<CatalogueProduct | null>(null);
   return (
     <div className="shop-grid">
       {products.map((p) => {
@@ -37,6 +38,10 @@ export function Grid({ products, children }: { products: CatalogueProduct[]; chi
                 <img loading="lazy" src={p.image} alt={p.name} referrerPolicy="no-referrer" />
               </Link>
               <Favorite id={p.id} />
+              <button className="peek" aria-label={'Quick view ' + p.name} onClick={() => setQuick(p)}>
+                <Eye size={18} />
+                <span>Quick view</span>
+              </button>
             </div>
             <div className="meta">
               <span>{COLLECTION_LABELS[p.collectionSlug] || p.collectionSlug}</span>
@@ -61,6 +66,7 @@ export function Grid({ products, children }: { products: CatalogueProduct[]; chi
         );
       })}
       {children}
+      {quick && <QuickView item={quick} close={() => setQuick(null)} />}
     </div>
   );
 }
@@ -259,5 +265,70 @@ export function Collection({
       {children}
       <Footer />
     </div>
+  );
+}
+
+function QuickView({ item, close }: { item: CatalogueProduct; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const { add, lines } = useBag();
+  const [qty, setQty] = useState(1);
+  const limit = Math.min(10, item.stockCount ?? 10) - (lines.find((l) => l.id === item.id)?.quantity || 0);
+  useEffect(() => {
+    const dialog = ref.current!;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+  return (
+    <dialog
+      className="quick"
+      aria-label={item.name}
+      ref={ref}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div>
+        <button className="save" aria-label="Close quick view" onClick={close}>
+          <X />
+        </button>
+        <img src={item.image} alt={item.name} />
+        <div>
+          <span className="eyebrow">{COLLECTION_LABELS[item.collectionSlug] || item.collectionSlug}</span>
+          <h2>{item.name}</h2>
+          <p>
+            {item.volume} {item.tagline}
+          </p>
+          <div className="prices">
+            <strong>${item.priceUSD}</strong> {(item.priceUSD * 8000).toLocaleString('en-US')} SSP
+          </div>
+          {limit > 0 && (
+            <label>
+              Quantity{' '}
+              <select aria-label="Quantity" value={qty} onChange={(e) => setQty(Number(e.target.value))}>
+                {Array.from({ length: limit }, (_, i) => (
+                  <option key={i}>{i + 1}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button
+            className="shop-button"
+            disabled={limit <= 0}
+            onClick={() => {
+              add([item.id], qty);
+              close();
+            }}
+          >
+            {limit > 0
+              ? 'Add to bag · $' + qty * item.priceUSD
+              : item.stockCount === 0
+                ? 'Sold out'
+                : 'Bag limit reached'}
+          </button>
+          <Link to={'/product/' + item.id}>Full product details →</Link>
+        </div>
+      </div>
+    </dialog>
   );
 }

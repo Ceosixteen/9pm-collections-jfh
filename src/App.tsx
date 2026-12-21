@@ -26,6 +26,7 @@ import { BagProvider } from './shop/Bag';
 import { Category } from './shop/Catalogue';
 import { Checkout } from './shop/Checkout';
 import './shop/shop.css';
+import './shop/motion.css';
 
 export default function App() {
   // The admin back office is served from its own subdomain
