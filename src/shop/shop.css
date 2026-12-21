@@ -449,10 +449,23 @@ main.shop-wrap {
 }
 .checkout-grid {
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 28px 9%;
   margin-top: 45px;
   align-items: start;
+}
+/* Fieldsets and email inputs otherwise force the entire grid to their intrinsic width. */
+.checkout-grid > *,
+.checkout input,
+.summary article > div {
+  min-width: 0;
+}
+.checkout {
+  overflow-wrap: anywhere;
+}
+.checkout input[type='email'] {
+  max-width: 100%;
+  font-size: 16px;
 }
 .checkout h2 {
   font:
@@ -781,8 +794,7 @@ main.shop-wrap {
     font-size: 14px;
     padding: 8px 16px;
   }
-  .stories,
-  .checkout-grid {
+  .stories {
     grid-template-columns: 1fr;
     gap: 24px;
   }
@@ -791,8 +803,35 @@ main.shop-wrap {
   }
   .checkout {
     padding-top: 28px;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  }
+  .checkout fieldset > label > input {
+    scroll-margin-block: 24px;
+  }
+  .checkout .summary article {
+    gap: 12px;
+  }
+  .checkout .stepper,
+  .checkout .bill {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .checkout .stepper button {
+    min-width: 40px;
+    min-height: 40px;
+    display: grid;
+    place-items: center;
+  }
+  .checkout .bill > :last-child {
+    margin-left: auto;
+  }
+  .checkout .submit-order {
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    scroll-margin-block: 24px;
   }
   .checkout-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
     margin-top: 29px;
   }
   .summary {
