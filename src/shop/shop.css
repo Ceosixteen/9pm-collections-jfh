@@ -1,4 +1,6 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;1,400&display=swap');
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/fraunces/wght-italic.css';
+@import '@fontsource-variable/plus-jakarta-sans';
 .store,
 .shop-head,
 .bag-notice {
@@ -7,7 +9,7 @@
   --line: #e8e2ea;
   color: var(--ink);
   background: #fff;
-  font-family: 'DM Sans', Arial, sans-serif;
+  font-family: 'Plus Jakarta Sans Variable', Arial, sans-serif;
 }
 .store {
   min-height: 100vh;
@@ -138,7 +140,7 @@ main.shop-wrap {
 .store #collections h2,
 .journal-post article h2 {
   font:
-    500 clamp(36px, 4.4vw, 61px) / 1.13 'Playfair Display',
+    500 clamp(36px, 4.4vw, 61px) / 1.13 'Fraunces Variable',
     Georgia,
     serif;
   color: var(--ink);
@@ -150,7 +152,6 @@ main.shop-wrap {
 .journal-post article h2 {
   font-size: clamp(26px, 3vw, 42px);
 }
-.campaign,
 .stories > a:first-child {
   margin-top: 24px;
   display: grid;
@@ -160,12 +161,10 @@ main.shop-wrap {
   background: #f4e4f2;
   align-items: stretch;
 }
-.campaign > div,
 .stories > a:first-child > div {
   padding: clamp(30px, 4vw, 60px);
   align-self: center;
 }
-.campaign img,
 .stories > a:first-child img {
   height: 100%;
   min-height: 0;
@@ -176,7 +175,6 @@ main.shop-wrap {
   top: 0;
   width: 50%;
 }
-.campaign,
 .stories > a:first-child {
   position: relative;
   min-height: 405px;
@@ -189,15 +187,6 @@ main.shop-wrap {
   letter-spacing: 0.11em;
   text-transform: uppercase;
 }
-.campaign h1 {
-  margin: 16px 0 23px;
-  font-size: clamp(40px, 4.6vw, 69px);
-}
-.campaign em {
-  display: block;
-  font-weight: 400;
-}
-.campaign p,
 .stories p {
   font-size: 18px;
   line-height: 1.55;
@@ -467,7 +456,7 @@ main.shop-wrap {
 }
 .checkout h2 {
   font:
-    700 22px 'DM Sans',
+    700 22px 'Plus Jakarta Sans Variable',
     sans-serif;
   letter-spacing: 0;
   margin-bottom: 22px;
@@ -666,7 +655,6 @@ main.shop-wrap {
   .shop-nav a {
     padding: 11px 3px;
   }
-  .campaign,
   .stories > a:first-child {
     display: flex;
     flex-direction: column;
@@ -674,27 +662,20 @@ main.shop-wrap {
     margin-top: 14px;
     border-radius: 14px;
   }
-  .campaign img,
   .stories > a:first-child img {
     order: -1;
     position: static;
     width: 100%;
     height: clamp(150px, 40vw, 270px);
   }
-  .campaign > div,
   .stories > a:first-child > div {
     width: 100%;
     padding: 18px;
   }
-  .campaign h1,
   .collection h1 {
     font-size: clamp(26px, 6.25vw, 39px);
     margin: 6px 0 10px;
   }
-  .campaign em {
-    display: inline;
-  }
-  .campaign p,
   .stories p {
     font-size: 14px;
     margin-bottom: 17px;

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Campaign } from '../../shop/Campaign';
 import { ArrowRight } from 'lucide-react';
 import { Header, categories } from './components/Header';
 import { CollectionsGrid } from './components/CollectionsGrid';
@@ -12,27 +13,16 @@ import { useBag } from '../../shop/Bag';
 
 export default function App() {
   useEffect(() => trackPageview('home'), []);
-  const { products } = useBag();
+  const { products, recent, setRecent } = useBag();
+  const history = recent.flatMap((id) => products.filter((p) => p.id === id));
   const featured = ['9pm-normal', 'hawas-for-him', 'sig-afeef', 'cerave-foaming-cleanser'].flatMap((id) =>
     products.filter((p) => p.id === id),
   );
   return (
     <div className="store">
       <Header />
+      <Campaign />
       <main className="shop-wrap">
-        <section className="campaign">
-          <div>
-            <span className="eyebrow">The fragrance edit</span>
-            <h1>
-              Find your <em>signature scent</em>
-            </h1>
-            <p>Original perfumes, delivered free across Juba.</p>
-            <Link className="shop-button dark" to="/category/perfume">
-              Shop perfumes <ArrowRight size={19} />
-            </Link>
-          </div>
-          <img src="/images/9pm_pour_femme.jpg" alt="Afnan 9PM Pour Femme" fetchPriority="high" />
-        </section>
         <div className="section-title">
           <h2>Shop by category</h2>
         </div>
@@ -52,6 +42,15 @@ export default function App() {
           <Link to="/category/all">Shop all →</Link>
         </div>
         <Grid products={featured} />
+        {history.length > 0 && (
+          <>
+            <div className="section-title">
+              <h2>Recently viewed</h2>
+              <button onClick={() => setRecent([])}>Clear history</button>
+            </div>
+            <Grid products={history} />
+          </>
+        )}
         <Link className="feature-strip" to="/collections/9pm">
           <div>
             <span className="eyebrow">Afnan</span>

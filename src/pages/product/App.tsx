@@ -58,7 +58,7 @@ const NoteGroup: React.FC<{ label: string; notes?: string[] }> = ({ label, notes
 export default function App() {
   const { productId } = useParams<{ productId: string }>();
   const navigate = useNavigate();
-  const { add } = useBag();
+  const { add, setRecent } = useBag();
   const [quantity, setQuantity] = useState(1);
   useEffect(() => setQuantity(1), [productId]);
 
@@ -89,6 +89,7 @@ export default function App() {
   // the same product does not.
   useEffect(() => {
     if (!product) return;
+    setRecent((old) => [product.id, ...old.filter((id) => id !== product.id)].slice(0, 4));
     trackViewContent({
       productId: product.id,
       productName: product.name,

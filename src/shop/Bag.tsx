@@ -19,6 +19,7 @@ function useStore() {
     stored<Line>('jfh.bag').filter((l) => l?.id && Number.isInteger(l.quantity) && l.quantity > 0),
   );
   const [saved, setSaved] = useState(() => stored<string>('jfh.saved'));
+  const [recent, setRecent] = useState(() => stored<string>('jfh.recent').slice(0, 4));
   const [products, setProducts] = useState(LOCAL_CATALOGUE);
   const [loaded, setLoaded] = useState(false);
   const [notice, setNotice] = useState('');
@@ -34,11 +35,12 @@ function useStore() {
   useEffect(() => {
     try {
       localStorage.setItem('jfh.bag', JSON.stringify(lines));
+      localStorage.setItem('jfh.recent', JSON.stringify(recent));
       localStorage.setItem('jfh.saved', JSON.stringify(saved));
     } catch {
       /* Storage may be disabled in private browsing. */
     }
-  }, [lines, saved]);
+  }, [lines, saved, recent]);
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 3200);
@@ -83,6 +85,8 @@ function useStore() {
   }
   return {
     lines,
+    recent,
+    setRecent,
     setLines,
     products,
     loaded,
