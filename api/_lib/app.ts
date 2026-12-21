@@ -4,13 +4,15 @@ import { INITIAL_KNOWLEDGE_BASE, DEFAULT_TELEGRAM_CONFIG } from '../../src/pages
 import { KnowledgeBase, TelegramConfig, Order } from '../../src/pages/nine-collection/types.js';
 import { firebaseWebApiKey } from '../../src/lib/firebase.js';
 import {
+  commitFirestoreWrites,
   deleteFirestoreDocument,
   generateEmailSignInLink,
   readFirestoreCollection,
+  readFirestoreDocument,
   uploadImageToStorage,
   writeFirestoreDocument,
 } from './firebaseAdmin.js';
-import { findShortfalls, reserveStock, releaseStock } from './inventory.js';
+import { InsufficientStockError, updateOrderStock } from './inventory.js';
 import { buildSignInEmailHtml } from './emailTemplates.js';
 import * as nineCollectionCatalog from './catalogs/nineCollection.js';
 import * as hawasCatalog from './catalogs/hawas.js';
@@ -983,7 +985,8 @@ async function getAlexTelegramReply(incomingText: string, senderName: string): P
     allOrders.forEach(o => { if (!orderMap.has(o.id)) orderMap.set(o.id, o); });
     allOrders = Array.from(orderMap.values()).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
   } catch (e) {
-    // ignore
+    console.error('Error fetching orders for Telegram:', e);
+    return 'Order data is temporarily unavailable. Please try again later.';
   }
 
   let helpRequests: any[] = [];
@@ -1252,17 +1255,24 @@ ${recentChatContext}
       const extractedOrder = extractTaggedJson(responseText, 'CREATE_ORDER');
       if (extractedOrder) {
         try {
-          orderPayload = extractedOrder;
           const orderId = `JFH-${Math.floor(100000 + Math.random() * 900000)}`;
+          if (!Array.isArray(extractedOrder.items) || !extractedOrder.items.length || extractedOrder.items.length > 25
+            || !extractedOrder.customerName || !extractedOrder.customerPhone || !extractedOrder.deliveryAddress) {
+            throw new Error('Missing required chat order details');
+          }
 
-          const itemsList = (orderPayload.items || []).map((it: any) => {
-            const perfume = catalog.perfumesData.find((p) => p.id === it.productId) || catalog.perfumesData[0];
+          const itemsList = extractedOrder.items.map((item: any) => {
+            const product = catalog.perfumesData.find((entry) => entry.id === item.productId);
+            const quantity = Number(item.quantity ?? 1);
+            if (!product || !Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+              throw new Error('Invalid chat order item');
+            }
             return {
-              productId: perfume.id,
-              productName: perfume.name,
-              quantity: it.quantity || 1,
-              unitPriceUSD: perfume.priceUSD,
-              unitPriceSSP: perfume.priceSSP,
+              productId: product.id,
+              productName: product.name,
+              quantity,
+              unitPriceUSD: product.priceUSD,
+              unitPriceSSP: product.priceSSP,
             };
           });
 
@@ -1284,29 +1294,39 @@ ${recentChatContext}
             bundleDiscountSSP,
             totalUSD,
             totalSSP,
-            currency: orderPayload.currency || selectedCurrency || 'SSP',
-            customerName: orderPayload.customerName || 'Chat Customer',
-            customerPhone: orderPayload.customerPhone || 'N/A',
+            currency: extractedOrder.currency || selectedCurrency || 'SSP',
+            customerName: extractedOrder.customerName || 'Chat Customer',
+            customerPhone: extractedOrder.customerPhone || 'N/A',
             customerEmail: '',
             deliveryCity: 'Juba',
-            deliveryAddress: orderPayload.deliveryAddress || 'Juba Town',
+            deliveryAddress: extractedOrder.deliveryAddress || 'Juba Town',
             notes: 'Placed directly via Amina (Sales Chat)',
-            paymentMethod: orderPayload.paymentMethod || 'cod',
+            paymentMethod: extractedOrder.paymentMethod || 'cod',
             paymentStatus: 'pending',
             deliveryStatus: 'pending',
             createdAt: new Date().toISOString(),
             telegramNotified: false,
           };
 
+          await updateOrderStock(itemsList, -1, {
+            collectionId: 'orders',
+            documentId: orderId,
+            fields: { ...chatOrder },
+            precondition: { exists: false },
+          });
+          ordersStore.unshift(chatOrder);
+          orderPayload = extractedOrder;
+
           const botToken = process.env.TELEGRAM_BOT_TOKEN || currentTelegramConfig.botToken;
           const chatId = process.env.TELEGRAM_CHAT_ID || currentTelegramConfig.chatId;
 
-          if (currentTelegramConfig.enabled && botToken && chatId) {
+          if (botToken && chatId && (currentTelegramConfig.enabled || Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID))) {
             try {
               const telegramUrl = `https://api.telegram.org/bot${botToken}/sendMessage`;
               const messageText = formatTelegramOrderMessage(chatOrder);
 
               const tgRes = await fetch(telegramUrl, {
+                signal: AbortSignal.timeout(5000),
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -1328,10 +1348,25 @@ ${recentChatContext}
             }
           }
 
-          ordersStore.unshift(chatOrder);
-          await saveOrderToFirestore(chatOrder);
+          if (!chatOrder.telegramNotified && !chatOrder.telegramError) {
+            chatOrder.telegramError = 'Telegram notifications are not configured.';
+          }
+          try {
+            await commitFirestoreWrites([{
+              collectionId: 'orders',
+              documentId: orderId,
+              fields: { telegramNotified: chatOrder.telegramNotified, telegramError: chatOrder.telegramError },
+              precondition: { exists: true },
+              updateMask: ['telegramNotified', 'telegramError'],
+            }]);
+          } catch (err) {
+            console.error('Failed to update chat order Telegram status:', err);
+          }
         } catch (err) {
-          console.error('Failed to parse CREATE_ORDER json:', err);
+          console.error('Failed to save chat order:', err);
+          responseText = err instanceof InsufficientStockError
+            ? err.message
+            : 'I couldn’t place your order. Please try checkout or contact us on WhatsApp.';
         }
       }
 
@@ -1416,19 +1451,6 @@ ${recentChatContext}
       const hasSspDigitalFee = verifiedCurrency === 'SSP' && ['bank_transfer', 'm-gurush'].includes(verifiedPaymentMethod);
       const totalSSP = hasSspDigitalFee ? Math.round(baseTotalSSP * 1.5) : baseTotalSSP;
 
-      const shortfalls = await findShortfalls(verifiedItems);
-      if (shortfalls.length > 0) {
-        const detail = shortfalls
-          .map((s) => (s.available === 0
-            ? `${s.productName} is sold out`
-            : `${s.productName} has only ${s.available} left`))
-          .join('; ');
-        return res.status(409).json({
-          error: `${detail}. Please adjust your cart and try again.`,
-          shortfalls,
-        });
-      }
-
       const orderId = `JFH-${Math.floor(100000 + Math.random() * 900000)}`;
       const newOrder: Order = {
         id: orderId,
@@ -1455,36 +1477,16 @@ ${recentChatContext}
         telegramNotified: false,
       };
 
-      // 1. Reserve stock BEFORE saving. Reserving is the step that can
-      //    legitimately fail (someone else just bought the last unit), and a
-      //    failure here must not leave a saved order behind. Reservation is
-      //    atomic per item and unwinds itself if any line can't be filled.
-      let lowStock: Array<{ productId: string; productName: string; remaining: number }> = [];
-      try {
-        lowStock = await reserveStock(verifiedItems);
-      } catch (stockError: any) {
-        return res.status(409).json({
-          error: stockError?.message || 'One of these items just sold out. Please adjust your cart.',
-        });
-      }
-
-      // 2. Persist to Firestore (with retry). If all retries fail, a real
-      //    error is thrown and the customer is told to try again — we never
-      //    confirm an order that wasn't saved. Stock is returned to the shelf
-      //    so a failed save doesn't silently consume inventory.
-      try {
-        await saveOrderToFirestore(newOrder);
-      } catch (saveError) {
-        await releaseStock(verifiedItems).catch(() => {});
-        throw saveError;
-      }
+      const lowStock = await updateOrderStock(verifiedItems, -1, {
+        collectionId: 'orders',
+        documentId: orderId,
+        fields: { ...newOrder },
+        precondition: { exists: false },
+      });
       ordersStore.unshift(newOrder);
 
-      // 2. ONLY AFTER the order is safely in the database, notify via Telegram.
-      //    This ensures: if Firestore fails → no Telegram (no false alarm).
-      //    If Telegram fails → order is still safely persisted.
       let telegramNotified = false;
-      let telegramError = undefined;
+      let telegramError: string | undefined;
 
       const botToken = process.env.TELEGRAM_BOT_TOKEN || currentTelegramConfig.botToken;
       const chatId = process.env.TELEGRAM_CHAT_ID || currentTelegramConfig.chatId;
@@ -1496,6 +1498,7 @@ ${recentChatContext}
           const messageText = formatTelegramOrderMessage(newOrder);
 
           const tgRes = await fetch(telegramUrl, {
+            signal: AbortSignal.timeout(5000),
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1522,11 +1525,12 @@ ${recentChatContext}
           try {
             const lines = lowStock
               .map((s) => (s.remaining === 0
-                ? `🔴 <b>${s.productName}</b> — SOLD OUT`
-                : `🟠 <b>${s.productName}</b> — ${s.remaining} left`))
+                ? `🔴 <b>${escapeTelegramHtml(s.productName)}</b> — SOLD OUT`
+                : `🟠 <b>${escapeTelegramHtml(s.productName)}</b> — ${s.remaining} left`))
               .join('\n');
 
             await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+              signal: AbortSignal.timeout(5000),
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -1541,22 +1545,31 @@ ${recentChatContext}
         }
       }
 
-      // Update the persisted order with the Telegram notification status.
       newOrder.telegramNotified = telegramNotified;
-      if (telegramError) newOrder.telegramError = telegramError;
-      if (telegramNotified || telegramError) {
-        // Best-effort re-save with notification status — failure here is non-critical.
-        saveOrderToFirestore(newOrder).catch((err) =>
-          console.error('Failed to update telegramNotified status:', err)
-        );
+      if (!telegramNotified) {
+        newOrder.telegramError = telegramError || 'Telegram notifications are not configured.';
+      }
+      try {
+        await commitFirestoreWrites([{
+          collectionId: 'orders',
+          documentId: orderId,
+          fields: { telegramNotified, telegramError: newOrder.telegramError },
+          precondition: { exists: true },
+          updateMask: ['telegramNotified', 'telegramError'],
+        }]);
+      } catch (err) {
+        console.error('Failed to update order Telegram status:', err);
       }
 
       return res.json({
         success: true,
         order: newOrder,
-        message: 'Order placed successfully! Saved to database & delivery team notified.',
+        message: 'Order placed successfully!',
       });
     } catch (error: any) {
+      if (error instanceof InsufficientStockError) {
+        return res.status(409).json({ error: error.message, shortfalls: error.shortfalls });
+      }
       console.error('Order Submission Error:', error);
       if (error?.message === 'INVALID_ORDER_ITEM') {
         return res.status(400).json({ error: 'One or more order items are invalid or unavailable.' });
@@ -2142,7 +2155,7 @@ ${recentChatContext}
       return res.json(combinedOrders);
     } catch (err) {
       console.error('Error fetching orders from Firestore:', err);
-      return res.json(ordersStore);
+      return res.status(503).json({ error: 'Orders are temporarily unavailable.' });
     }
   });
 
@@ -2488,36 +2501,27 @@ ${recentChatContext}
         return res.status(400).json({ error: 'Invalid status. Must be one of: pending, delivered, canceled.' });
       }
 
-      let targetOrder = ordersStore.find((o) => o.id === id);
-      if (!targetOrder) {
-        const orders = await readFirestoreCollection<Order>('orders');
-        targetOrder = orders.find((o) => o.id === id);
-      }
-
-      if (!targetOrder) {
-        return res.status(404).json({ error: 'Order not found' });
-      }
-
-      // Cancelling puts the goods back on the shelf. Guarded by the previous
-      // status so re-cancelling an already-cancelled order (a double click, a
-      // retried request) cannot credit the same units twice.
+      const document = await readFirestoreDocument<Order>('orders', id);
+      if (!document) return res.status(404).json({ error: 'Order not found' });
+      const targetOrder = document.data;
       const wasCanceled = targetOrder.deliveryStatus === 'canceled';
-      if (status === 'canceled' && !wasCanceled) {
-        await releaseStock(targetOrder.items || []).catch((err) => {
-          console.error(`Failed to restock canceled order ${id}:`, err);
-        });
-      } else if (wasCanceled && status !== 'canceled') {
-        // Reopening a cancelled order takes the stock back out again.
-        await reserveStock(targetOrder.items || []).catch((err) => {
-          console.error(`Failed to re-reserve stock for reopened order ${id}:`, err);
-        });
-      }
-
+      const isCanceled = status === 'canceled';
       targetOrder.deliveryStatus = status;
+      const fields: Record<string, unknown> = { deliveryStatus: status };
       if (typeof message === 'string') {
         targetOrder.adminMessage = message.trim() || undefined;
+        fields.adminMessage = targetOrder.adminMessage;
       }
-      await saveOrderToFirestore(targetOrder);
+
+      await updateOrderStock(targetOrder.items || [], wasCanceled === isCanceled ? 0 : isCanceled ? 1 : -1, {
+        collectionId: 'orders',
+        documentId: id,
+        fields,
+        precondition: { updateTime: document.updateTime },
+        updateMask: Object.keys(fields),
+      });
+      const cached = ordersStore.findIndex((order) => order.id === id);
+      if (cached !== -1) ordersStore[cached] = targetOrder;
 
       const customerEmail = (targetOrder.customerEmail || '').toLowerCase().trim();
       if ((status === 'delivered' || status === 'canceled') && customerEmail) {

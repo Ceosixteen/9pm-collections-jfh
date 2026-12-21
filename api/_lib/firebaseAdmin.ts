@@ -24,7 +24,13 @@ function loadServiceAccount(): ServiceAccount {
   // Production (Vercel): the full JSON is stored as one env var.
   const inline = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (inline) {
-    return JSON.parse(inline);
+    try {
+      const account = JSON.parse(inline);
+      if (!account?.client_email || !account.private_key || !account.project_id) throw new Error();
+      return account;
+    } catch {
+      throw new Error('Invalid FIREBASE_SERVICE_ACCOUNT_JSON: expected Firebase service account JSON.');
+    }
   }
   // Local dev: point at the downloaded key file instead of duplicating its
   // contents into .env.local.
@@ -142,6 +148,55 @@ function encodeFirestoreFields(value: Record<string, any>): Record<string, Fires
 function firestoreDocumentUrl(projectId: string, collectionId: string, documentId?: string): string {
   const base = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/databases/${encodeURIComponent(firebaseFirestoreDatabaseId)}/documents/${encodeURIComponent(collectionId)}`;
   return documentId ? `${base}/${encodeURIComponent(documentId)}` : base;
+}
+
+export async function readFirestoreDocument<T>(collectionId: string, documentId: string) {
+  const accessToken = await getGoogleAccessToken();
+  const { project_id } = loadServiceAccount();
+  const response = await fetch(firestoreDocumentUrl(project_id, collectionId, documentId), {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Firestore document read failed (HTTP ${response.status})`);
+  const document = await response.json();
+  return {
+    data: decodeFirestoreFields(document.fields || {}) as T,
+    updateTime: document.updateTime as string,
+  };
+}
+
+export interface FirestoreWrite {
+  collectionId: string;
+  documentId: string;
+  fields: Record<string, unknown>;
+  precondition: { updateTime: string } | { exists: boolean };
+  updateMask?: string[];
+}
+
+// Returns false when a concurrent write invalidates the read used for this commit.
+export async function commitFirestoreWrites(writes: FirestoreWrite[]): Promise<boolean> {
+  if (writes.length === 0) return true;
+  const accessToken = await getGoogleAccessToken();
+  const { project_id } = loadServiceAccount();
+  const database = `projects/${project_id}/databases/${firebaseFirestoreDatabaseId}`;
+  const response = await fetch(`https://firestore.googleapis.com/v1/${database}/documents:commit`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      writes: writes.map(({ collectionId, documentId, fields, precondition, updateMask }) => ({
+        update: {
+          name: `${database}/documents/${collectionId}/${documentId}`,
+          fields: encodeFirestoreFields(fields),
+        },
+        currentDocument: precondition,
+        updateMask: updateMask && { fieldPaths: updateMask },
+      })),
+    }),
+  });
+  if (response.ok) return true;
+  const payload = await response.json().catch(() => null);
+  if (['ABORTED', 'FAILED_PRECONDITION', 'ALREADY_EXISTS'].includes(payload?.error?.status)) return false;
+  throw new Error(`Firestore commit failed (HTTP ${response.status})`);
 }
 
 /**

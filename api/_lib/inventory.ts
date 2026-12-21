@@ -1,20 +1,4 @@
-// Stock accounting for the storefront.
-//
-// `stockCount` has always been displayed in the admin (with a low-stock
-// warning) and is used to hide sold-out items from the catalogue and from the
-// AI agent's recommendations — but nothing ever decremented it. Every number
-// shown was whatever an admin last typed, so after the first sale the figure
-// was fiction and nothing stopped the same unit being sold twice.
-//
-// This module makes the number real: reserve on order, release on cancel.
-//
-// Reservations run as Firestore transactions, one per line item, so two
-// customers checking out the last unit at the same time cannot both succeed —
-// the second transaction re-reads the updated count and fails.
-
-import {
-  db, doc, getDoc, runTransaction,
-} from '../../src/lib/firebase.js';
+import { commitFirestoreWrites, readFirestoreDocument, type FirestoreWrite } from './firebaseAdmin.js';
 
 export interface OrderLineItem {
   productId: string;
@@ -22,120 +6,76 @@ export interface OrderLineItem {
   quantity: number;
 }
 
-export interface StockShortfall {
+interface StockShortfall {
   productId: string;
   productName: string;
   requested: number;
   available: number;
 }
 
-/** A product with no `stockCount` field is treated as unlimited, matching how
- *  the storefront already reads it (`product.stockCount ?? 1`). */
-function hasTrackedStock(data: Record<string, unknown> | undefined): boolean {
-  return typeof data?.stockCount === 'number';
+export class InsufficientStockError extends Error {
+  constructor(readonly shortfalls: StockShortfall[]) {
+    const detail = shortfalls.map(({ productName, available }) =>
+      available === 0 ? `${productName} is sold out` : `${productName} has only ${available} left`
+    ).join('; ');
+    super(`${detail}. Please adjust your cart and try again.`);
+  }
 }
 
-/**
- * Checks availability without reserving. Used to reject a checkout early with
- * a clear message rather than letting the transaction fail item by item.
- */
-export async function findShortfalls(items: OrderLineItem[]): Promise<StockShortfall[]> {
-  const shortfalls: StockShortfall[] = [];
-
-  await Promise.all(
-    items.map(async (item) => {
-      const snapshot = await getDoc(doc(db, 'products', item.productId));
-      if (!snapshot.exists()) return; // Unknown id — not a stock problem.
-
-      const data = snapshot.data() as Record<string, unknown>;
-      if (!hasTrackedStock(data)) return;
-
-      const available = data.stockCount as number;
-      if (available < item.quantity) {
-        shortfalls.push({
-          productId: item.productId,
-          productName: item.productName,
-          requested: item.quantity,
-          available: Math.max(0, available),
-        });
-      }
-    }),
-  );
-
-  return shortfalls;
-}
-
-/**
- * Atomically decrements stock for each line item.
- *
- * Returns the products left at or below `lowStockThreshold` so the caller can
- * alert on them. If any single item cannot be reserved the whole call throws,
- * and any items already decremented are released again — an order is never
- * half-reserved.
- */
-export async function reserveStock(
+export async function updateOrderStock(
   items: OrderLineItem[],
-  lowStockThreshold = 3,
-): Promise<Array<{ productId: string; productName: string; remaining: number }>> {
-  const reserved: OrderLineItem[] = [];
-  const lowStock: Array<{ productId: string; productName: string; remaining: number }> = [];
+  direction: -1 | 0 | 1,
+  orderWrite: FirestoreWrite,
+) {
+  const totals = new Map<string, OrderLineItem>();
+  for (const item of items) {
+    const previous = totals.get(item.productId);
+    totals.set(item.productId, { ...item, quantity: (previous?.quantity ?? 0) + item.quantity });
+  }
 
-  try {
-    // Sequential rather than parallel: a partial failure is far simpler to
-    // unwind when we know exactly which items succeeded, and an order has a
-    // handful of lines at most.
-    for (const item of items) {
-      const remaining = await runTransaction(db, async (tx) => {
-        const ref = doc(db, 'products', item.productId);
-        const snapshot = await tx.get(ref);
-        if (!snapshot.exists()) return null;
+  // Apply the order and stock changes in one commit. If stock changed since
+  // we read it, re-read every affected product before trying again.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const products = direction === 0 ? [] : await Promise.all(
+      [...totals.values()].map(async (item) => ({
+        item,
+        document: await readFirestoreDocument<{ stockCount?: number; isActive?: boolean }>(
+          'products', item.productId,
+        ),
+      })),
+    );
+    const writes = [orderWrite];
+    const shortfalls: StockShortfall[] = [];
+    const lowStock: Array<{ productId: string; productName: string; remaining: number }> = [];
+    const isNewOrder = 'exists' in orderWrite.precondition && !orderWrite.precondition.exists;
 
-        const data = snapshot.data() as Record<string, unknown>;
-        if (!hasTrackedStock(data)) return null;
-
-        const available = data.stockCount as number;
-        if (available < item.quantity) {
-          throw new Error(
-            `${item.productName} has only ${Math.max(0, available)} left (${item.quantity} requested).`,
-          );
-        }
-
-        const next = available - item.quantity;
-        tx.update(ref, { stockCount: next });
-        return next;
-      });
-
-      reserved.push(item);
-
-      if (remaining !== null && remaining <= lowStockThreshold) {
-        lowStock.push({ productId: item.productId, productName: item.productName, remaining });
+    for (const { item, document } of products) {
+      const { productId, productName, quantity } = item;
+      const stock = document?.data.stockCount;
+      if (isNewOrder && (!document || document.data.isActive === false)) {
+        shortfalls.push({ productId, productName, requested: quantity, available: 0 });
+        continue;
       }
+      if (!document || typeof stock !== 'number') continue;
+      const remaining = stock + direction * quantity;
+      if (remaining < 0 && direction === -1) {
+        shortfalls.push({ productId, productName, requested: quantity, available: Math.max(0, stock) });
+        continue;
+      }
+
+      writes.push({
+        collectionId: 'products',
+        documentId: productId,
+        fields: { stockCount: remaining },
+        precondition: { updateTime: document.updateTime },
+        updateMask: ['stockCount'],
+      });
+      if (direction === -1 && remaining <= 3) lowStock.push({ productId, productName, remaining });
     }
 
-    return lowStock;
-  } catch (error) {
-    await releaseStock(reserved).catch(() => {
-      // Best effort: the original error is what the caller needs to see.
-    });
-    throw error;
+    if (shortfalls.length) throw new InsufficientStockError(shortfalls);
+    if (await commitFirestoreWrites(writes)) return lowStock;
   }
-}
 
-/**
- * Returns stock to the shelf — used when an order is cancelled, and to unwind
- * a partially-completed reservation.
- */
-export async function releaseStock(items: OrderLineItem[]): Promise<void> {
-  for (const item of items) {
-    await runTransaction(db, async (tx) => {
-      const ref = doc(db, 'products', item.productId);
-      const snapshot = await tx.get(ref);
-      if (!snapshot.exists()) return;
-
-      const data = snapshot.data() as Record<string, unknown>;
-      if (!hasTrackedStock(data)) return;
-
-      tx.update(ref, { stockCount: (data.stockCount as number) + item.quantity });
-    });
-  }
+  throw new Error('The order or its stock changed while saving. Please try again.');
 }
