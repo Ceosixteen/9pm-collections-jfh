@@ -23,6 +23,7 @@ const STATUS_STYLES: Record<string, string> = {
 export const OrdersView: React.FC<OrdersViewProps> = ({ onUnauthorized }) => {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [storeFilter, setStoreFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [resendingId, setResendingId] = useState<string | null>(null);
@@ -36,8 +37,10 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ onUnauthorized }) => {
     try {
       const data = await adminFetch<AdminOrder[]>('/api/orders');
       setOrders(data);
+      setLoadError(false);
     } catch (err) {
       if (err instanceof AdminUnauthorizedError) onUnauthorized();
+      else setLoadError(true);
     } finally {
       setIsLoading(false);
     }
@@ -144,6 +147,15 @@ export const OrdersView: React.FC<OrdersViewProps> = ({ onUnauthorized }) => {
         <Loader2 className="w-5 h-5 animate-spin" />
         <span className="text-sm">Loading orders...</span>
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <Panel title="All Orders">
+        <p role="alert" className="text-sm text-red-300">Orders are temporarily unavailable.</p>
+        <button type="button" onClick={loadOrders} className="mt-3 text-sm text-purple-300">Retry</button>
+      </Panel>
     );
   }
 
