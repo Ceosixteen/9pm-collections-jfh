@@ -27,6 +27,7 @@ export const COLLECTION_ROUTES: Record<string, string> = {
 export const COLLECTION_LABELS: Record<string, string> = {
   'nine-collection': 'The 9 Collection',
   hawas: 'Rasasi Hawas',
+  'club-de-nuit': 'Armaf Club de Nuit',
   cerave: 'CeraVe Skincare',
   'badee-al-oud': "Bade'e Al Oud",
   medix: 'Medix 5.5 Body Care',
