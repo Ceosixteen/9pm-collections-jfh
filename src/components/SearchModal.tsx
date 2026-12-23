@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Search, X, ShoppingBag, TrendingUp, Loader2 } from 'lucide-react';
+import { COLLECTION_LABELS } from '../lib/collectionRoutes';
 import { fetchCatalogue } from '../lib/productsCache';
 
 interface SearchProduct {
@@ -14,51 +15,10 @@ interface SearchProduct {
   isBestSeller: boolean;
 }
 
-const COLLECTION_PATHS: Record<string, string> = {
-  'nine-collection': '/collections/9pm',
-  hawas: '/collections/hawas',
-  cerave: '/collections/cerave',
-  'badee-al-oud': '/collections/badee-al-oud',
-  medix: '/collections/medix',
-  'head-shoulders': '/collections/head-shoulders',
-  'nivea-shower-gel': '/collections/nivea-shower-gel',
-  khamrah: '/collections/khamrah',
-  'signature-men': '/collections/signature-men',
-  'nivea-face-wash': '/collections/nivea-face-wash',
-  'dove-soap': '/collections/dove-beauty-bars',
-  'signature-women': '/collections/signature-women',
-  'calvin-klein': '/collections/calvin-klein',
-  designer: '/collections/designer',
-};
-
-const COLLECTION_LABELS: Record<string, string> = {
-  'nine-collection': 'The 9 Collection',
-  hawas: 'Rasasi Hawas',
-  cerave: 'CeraVe Skincare',
-  'badee-al-oud': "Bade'e Al Oud",
-  medix: 'Medix 5.5 Body Care',
-  'head-shoulders': 'Head & Shoulders Hair Care',
-  'nivea-shower-gel': 'Nivea Men Shower Gels',
-  khamrah: 'Lattafa Khamrah',
-  'signature-men': 'Signature Fragrances for Men',
-  'nivea-face-wash': 'Nivea Men Face Wash',
-  'dove-soap': 'Dove Beauty Bars',
-  'signature-women': 'Signature Fragrances for Women',
-  'calvin-klein': 'Calvin Klein',
-  designer: 'Designer Fragrances',
-};
-
 interface SearchModalProps {
   onClose: () => void;
 }
 
-// Site-wide product search, reachable from every page's header. Loads the
-// full catalogue once (small enough — a couple dozen products — that a
-// simple client-side filter beats the complexity of a real search endpoint),
-// shows best-sellers as tappable "Popular Searches" before typing, and
-// results as you type. Picking a result jumps straight to that product's
-// collection page with it already added to the cart, reusing the same
-// ?addProduct= mechanism the homepage showcase uses.
 export const SearchModal: React.FC<SearchModalProps> = ({ onClose }) => {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -101,8 +61,7 @@ export const SearchModal: React.FC<SearchModalProps> = ({ onClose }) => {
   }, [products, query]);
 
   const goToProduct = (p: SearchProduct) => {
-    const path = COLLECTION_PATHS[p.collectionSlug] || '/';
-    navigate(`${path}?addProduct=${p.id}`);
+    navigate('/product/' + encodeURIComponent(p.id));
     onClose();
   };
 
